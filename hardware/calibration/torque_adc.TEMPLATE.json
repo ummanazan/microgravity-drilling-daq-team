@@ -1,0 +1,47 @@
+{
+  "schema": "orbital-daq-calibration",
+  "schema_version": 1,
+  "status": "TEMPLATE",
+  "template_note": "TEMPLATE: every value is null; this is not a real calibration and tools/daqcal/apply.py refuses it. Real calibration files are written by the tool named in \"tool\" from a measured session; do not type numbers into this file.",
+  "id": "TEMPLATE-torque_adc",
+  "date": null,
+  "channel": "torque_adc",
+  "provenance": "UNSPECIFIED",
+  "model": {
+    "type": "polynomial",
+    "degree": 1,
+    "input": "raw_counts",
+    "output_unit": "N m",
+    "coefficients": [
+      null,
+      null
+    ],
+    "coefficient_stderr": null,
+    "equation": "value = c0 + c1 * counts",
+    "valid_counts_range": null
+  },
+  "units": {
+    "input": "counts",
+    "output": "N m"
+  },
+  "sensor_config": null,
+  "applied_loads": [],
+  "source": {
+    "table": null,
+    "session_id": null,
+    "session_path": null,
+    "segments": [],
+    "session_provenance": null
+  },
+  "operator_note": "",
+  "tool": {
+    "name": "tools/daqcal/loadcell.py",
+    "version": "w4-1"
+  },
+  "fit_statistics": null,
+  "checks": [],
+  "load_conversion": {
+    "g0_m_s2": null,
+    "lever_arm_m": null
+  }
+}

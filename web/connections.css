@@ -1,0 +1,113 @@
+/* Connect page (also the base for the Checks page). Colours, fonts and panel style come from theme.css. */
+body { margin:0; background:var(--bg); color:var(--ink); font:13px/1.6 var(--font-ui); }
+h1, h2, h3 { font-family:var(--font-display); }
+h1 { font-size:23px; font-weight:550; margin-top:5px; }
+h2 { font-size:13px; margin-bottom:13px; color:var(--ink); }
+h3 { font-size:12px; margin:0 0 10px; color:var(--ink); font-weight:600; }
+
+/* Page header (hidden inside the app shell, which has its own top bar) */
+header { padding:22px 28px; border-bottom:var(--panel-border); display:flex; justify-content:space-between; align-items:center; gap:15px; background:var(--panel); }
+
+/* Controls */
+button, input, select, .button { font:inherit; border:1px solid var(--line); border-radius:4px; background:var(--raised); color:var(--ink); min-height:36px; padding:7px 10px; }
+button:disabled { opacity:.4; cursor:not-allowed; }
+button:not(:disabled) { cursor:pointer; }
+button:hover:not(:disabled), .button:hover { border-color:var(--accent); }
+.button { display:inline-block; text-decoration:none; font-size:11px; }
+a { color:var(--accent); }
+label { display:block; font-size:11px; color:var(--muted); margin:13px 0 6px; }
+select, input[type=number] { width:100%; }
+.buttons { display:flex; gap:7px; flex-wrap:wrap; margin:12px 0; }
+.buttons button { flex:1; font-size:11px; }
+/* Primary (green) and stop (red text) buttons */
+#connectPort, #startCapture, .primary-action { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:600; }
+#disconnectPort, #stopCapture, #disconnectVirtual { color:var(--danger); }
+
+/* Banners */
+.notice { padding:11px 28px; background:#2e2819cc; border-bottom:1px solid #645132; color:var(--warn); font-size:11px; }
+#error { padding:12px 28px; background:#512b26; color:#ffd0c5; }
+.device-alarm { padding:12px 28px; background:#7a1d16; color:#fff; font:600 13px var(--font-mono); letter-spacing:.4px; border-bottom:2px solid #ff6b5a; }
+
+/* Panels: every <section> is a translucent panel over the space background */
+section { border:var(--panel-border); border-radius:var(--radius); background:var(--panel); box-shadow:var(--panel-shadow); padding:18px; margin-bottom:16px; }
+.connection-workspace { display:grid; grid-template-columns:325px minmax(0,1fr); gap:20px; padding:22px 28px; max-width:1800px; }
+.connection-workspace > main { padding:0; min-width:0; }
+.connection-workspace > aside { min-width:0; }
+p { margin:10px 0; font-size:11px; color:var(--muted); }
+.muted { color:var(--muted); font-size:10px; }
+.warning { color:var(--warn); }
+.firmware-note { color:var(--ink); border-left:2px solid var(--accent); padding-left:8px; }
+.eyebrow { font:9px var(--font-mono); letter-spacing:1px; color:var(--muted); }
+code { font-family:var(--font-mono); color:var(--accent); }
+
+/* Safe-open confirmation box */
+.confirmation { display:flex; gap:9px; align-items:flex-start; color:var(--warn); font-size:11px; padding:10px; background:#20251e99; border:1px solid #424b35; border-radius:4px; }
+.confirmation input { flex:0 0 auto; min-height:0; margin-top:5px; accent-color:var(--accent); }
+
+/* Status strip */
+.status { display:grid; grid-template-columns:repeat(3,1fr); gap:15px; }
+.status strong { display:block; margin-top:6px; font:15px var(--font-mono); color:var(--accent); overflow-wrap:anywhere; }
+
+/* Definition lists and tables */
+dl { display:grid; grid-template-columns:150px minmax(0,1fr); font-size:11px; gap:7px 12px; }
+dt { color:var(--muted); }
+dd { margin:0; overflow-wrap:anywhere; font-family:var(--font-mono); }
+.table-scroll { overflow:auto; }
+table { border-collapse:collapse; width:100%; font:11px var(--font-mono); white-space:nowrap; }
+th { text-align:left; color:var(--muted); font-weight:500; font-size:10px; }
+td, th { padding:9px 10px; border-bottom:1px solid var(--line); }
+td:first-child { padding-left:0; }
+.bad { color:var(--warn); }
+.valid { color:var(--accent); }
+pre { font:10px/1.6 var(--font-mono); white-space:pre-wrap; overflow-wrap:anywhere; background:#07111acc; padding:12px; max-height:240px; overflow:auto; color:var(--muted); }
+summary { font-size:11px; color:var(--muted); cursor:pointer; }
+#diagnostics { font-size:11px; color:var(--warn); padding-left:18px; }
+#deviceEvents { font:11px var(--font-mono); color:var(--muted); padding-left:18px; }
+
+/* Data source picker: USB device or virtual rig. body.source-usb / body.source-virtual shows one. */
+.source-picker { margin:22px 28px 0; max-width:1744px; }
+.source-picker h2 { margin-bottom:10px; }
+.source-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.source-option { display:flex; gap:10px; align-items:flex-start; margin:0; padding:12px; border:1px solid var(--line); border-radius:var(--radius); background:var(--raised); cursor:pointer; color:var(--ink); }
+.source-option:has(input:checked) { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+.source-option input { min-height:0; margin-top:4px; accent-color:var(--accent); }
+.source-option strong { display:block; font:600 13px var(--font-display); }
+.source-option small { display:block; color:var(--muted); font-size:11px; }
+.source-picker #sourceNote { margin:10px 0 0; }
+.source-picker #sourceNote:empty { display:none; }
+body:not(.source-usb) .usb-source, body:not(.source-virtual) .virtual-source { display:none; }
+.virtual-workspace { padding:22px 28px; max-width:760px; }
+.usb-unavailable { background:#4a1d17cc; color:#ffd0c5; border-bottom-color:#b34a3a; }
+
+/* Inside the app shell: the shell draws the space background and the top bar */
+html.embed body { background:transparent; }
+html.embed .cross-page { display:none !important; }
+
+@media (max-width:800px) {
+  header { padding:18px; flex-wrap:wrap; }
+  h1 { font-size:20px; }
+  .notice { padding:10px 18px; }
+  .connection-workspace { grid-template-columns:1fr; padding:16px; gap:0; }
+  .source-picker { margin:16px 16px 0; }
+  .source-options { grid-template-columns:1fr; }
+  .virtual-workspace { padding:16px; }
+  .status { grid-template-columns:1fr 1fr; }
+  .status > div:last-child { grid-column:1/-1; }
+  dl { grid-template-columns:100px minmax(0,1fr); }
+  section { padding:15px; }
+  .buttons button { min-height:42px; }
+}
+/* Sensor map (logger firmware 0.3.0): DAQCONFIG.TXT problems, roles not found, switched-off roles. */
+.sensor-problems { color:var(--warn); margin:8px 0; padding-left:18px; }
+.sensor-problems li { margin:2px 0; }
+tr.off { color:var(--muted); }
+#sensorRows td:last-child { white-space:normal; min-width:240px; }
+.sd-config { display:flex; flex-direction:column; gap:6px; margin-top:12px; }
+.sd-config button { align-self:flex-start; }
+/* Card on the Teensy (logger firmware 0.4.0): session list, download progress, config verdict. */
+.card-buttons { max-width:420px; }
+#cardRows button { min-height:28px; padding:3px 10px; font-size:11px; }
+.card-progress { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:12px 0 4px; font:11px var(--font-mono); color:var(--ink); }
+.card-progress progress { flex:1 1 220px; height:10px; accent-color:var(--accent); }
+#cardCancel { color:var(--danger); min-height:28px; padding:3px 10px; font-size:11px; }
+#cardResult:empty { display:none; }

@@ -1,0 +1,67 @@
+/* Orbital DAQ shared theme.
+   One set of design tokens for every page (app shell, Connect, Checks, Live, Review), taken from the
+   Mission Control "orbital" skin. Pages use these variables instead of hard-coded colours, so all
+   tabs look like one app. No external fonts or icons: only fonts that ship with Windows. */
+
+:root {
+  color-scheme: dark;
+
+  /* Colours (orbital skin, the default) */
+  --bg: #060c17;           /* page background behind the space scene */
+  --panel: #0b1626cc;      /* translucent panel, lets the space background show through */
+  --raised: #12233acc;     /* buttons, inputs, panel headers */
+  --line: #263c57;         /* borders and table rules */
+  --ink: #e6f0f8;          /* main text */
+  --muted: #9bafc2;        /* secondary text */
+  --accent: #71dfd0;       /* highlight, healthy state, primary buttons */
+  --accent-ink: #062a24;   /* text on an accent-coloured button */
+  --danger: #ffa28e;       /* destructive actions, errors */
+  --warn: #f1c47a;         /* warnings, degraded state */
+
+  /* Fonts */
+  --font-ui: "Segoe UI", Arial, sans-serif;
+  --font-display: Bahnschrift, "Segoe UI", Arial, sans-serif;
+  --font-mono: Consolas, "Courier New", monospace;
+
+  /* Spacing and shape */
+  --gap-s: 6px;
+  --gap-m: 12px;
+  --gap-l: 20px;
+  --radius: 5px;
+
+  /* Panel style: every boxed area uses these */
+  --panel-border: 1px solid var(--line);
+  --panel-shadow: 0 10px 28px -14px #000c;
+
+  /* Pointer position for the background glow (moved by background.js when animated) */
+  --mx: 50vw;
+  --my: 50vh;
+}
+
+/* Optional skins, chosen in the shell's Settings menu. The attribute can sit on <html> or <body>. */
+[data-skin=space]  { --bg:#040711; --panel:#091122bf; --raised:#101d36cc; --line:#2d4366; --accent:#8ce2ff; --warn:#ffd280; }
+[data-skin=nebula] { --bg:#070514; --panel:#110d28bf; --raised:#1b143dcc; --line:#3d2e70; --accent:#c48aff; --warn:#ff9de2; }
+[data-skin=cinema] { --bg:#030810; --panel:#081320b3; --raised:#102238bf; --line:#2b4a6b; --accent:#66f2d5; --warn:#f7c978; }
+[data-skin=lab]    { --bg:#e8edf0; --panel:#f7fafb; --raised:#eef3f5; --line:#bfccd4; --ink:#182c3c; --muted:#4b6170;
+                     --accent:#086c63; --accent-ink:#ffffff; --danger:#a3291f; --warn:#886000; color-scheme:light; }
+
+/* Space background stage. The shell owns it; embedded pages are transparent so it shows through. */
+.bg-stage { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+#bgCanvas, #bgVideo { position:absolute; inset:0; width:100%; height:100%; display:block; }
+#bgVideo { object-fit:cover; opacity:0; filter:saturate(1.25) contrast(1.1) brightness(.55); transition:opacity .5s ease; }
+[data-skin=cinema] #bgVideo { opacity:.68; }
+[data-skin=lab] .bg-stage { display:none; }
+.bg-vignette {
+  position:absolute; inset:0;
+  background:radial-gradient(650px circle at var(--mx) var(--my), color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
+             radial-gradient(circle at 50% 50%, transparent 35%, #02060ecc 100%);
+}
+/* Effects setting: off hides the scene, "still" draws it once and dims it, animated redraws it. */
+[data-effects=off] .bg-stage { display:none; }
+[data-effects=static] .bg-stage { opacity:.55; }
+body:not([data-effects=animated]) .bg-vignette { background:radial-gradient(ellipse at 75% 45%, transparent, #02060e99); }
+
+/* Small shared pieces */
+.synthetic-badge { background:#5a1a12; color:#ffd7cf; border:1px solid #ff8a75; font:600 10px var(--font-mono); letter-spacing:.8px; padding:4px 8px; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
+[hidden] { display:none !important; }

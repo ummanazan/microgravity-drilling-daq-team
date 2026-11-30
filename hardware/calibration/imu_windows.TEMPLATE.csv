@@ -1,0 +1,4 @@
+# TEMPLATE window table for tools/daqcal/imu6.py (docs/CALIBRATION.md). Not data.
+# One static window per orientation; orientation names the axis pointing UP (+x, -x, +y, -y, +z, -z).
+# Times are session seconds (seconds since segment 0 opened). Hold still for the whole window.
+orientation,t_start_s,t_end_s

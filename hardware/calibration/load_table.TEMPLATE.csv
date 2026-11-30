@@ -1,0 +1,6 @@
+# TEMPLATE load table for tools/daqcal/loadcell.py (docs/CALIBRATION.md). Not data.
+# One row per applied load: either mean_counts (with std_counts and n) or a session-time window
+# t_start_s,t_end_s (seconds since segment 0 opened) in the ODL1 session passed with --session.
+# unit: N or kg (axial); N m, or N or kg with --lever-arm-m (torque). direction: up or down.
+# Procedure: 5 or more loads up then down, repeated at least twice; mark one mid-range row holdout=1.
+load,unit,direction,cycle,mean_counts,std_counts,n,t_start_s,t_end_s,holdout,note

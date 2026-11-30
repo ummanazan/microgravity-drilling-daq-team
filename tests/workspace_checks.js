@@ -1,0 +1,104 @@
+/* Real browser checks against disposable QA storage, never physical instruments. */
+window.workspaceQA = {done:false, checks:[], error:null};
+void (async () => {
+  const q = id => document.getElementById(id), sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const check = (ok, label) => { if (!ok) throw new Error(label); workspaceQA.checks.push(label); };
+  async function wait(test, label) {
+    const end = performance.now() + 12000;
+    while (!test()) { if (performance.now() > end) throw new Error('Timeout: ' + label); await sleep(80); }
+  }
+  const change = (id, value) => { q(id).value=value; q(id).dispatchEvent(new Event('change', {bubbles:true})); };
+  await wait(() => window.daqView?.run && window.orbitalMission, 'ready');
+  check(!!q('effects') && !!window.orbitalWorkspace, 'Workspace and performance controls exist');
+  q('resetLayout').click();
+  change('layoutPreset','all');
+  change('effects','off');
+  q('modeHardware').click();
+  check(!q('safeOpenCheckbox').checked, 'Hardware confirmation starts unchecked');
+  check(q('connectSerial').disabled, 'Physical connection blocked without explicit confirmation');
+  check(q('sourceBadge').textContent.includes('SYNTHETIC'), 'Replay provenance stays explicit in hardware mode');
+  check(!document.body.textContent.includes('Calibrated Sensor Stream'), 'No unsupported calibration claim');
+  const chart=document.querySelector('.plot'), chartGrip=chart.querySelector('.plot-resize');
+  const chartBefore=chart.getBoundingClientRect();
+  chartGrip.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));
+  chartGrip.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+  check(chart.offsetWidth<chartBefore.width && chart.offsetHeight>chartBefore.height,'Individual signal charts resize independently in both dimensions');
+  chart.querySelector('.plot-close').click();
+  check(chart.hidden,'Individual signal charts can close');
+  q('restorePlots').click();
+  check(!chart.hidden,'Signal charts can be restored from Panels');
+  const w = orbitalWorkspace, p = id => document.querySelector(`[data-panel="${id}"]`);
+  p('imu').querySelector('[data-panel-action="close"]').click();
+  check(p('imu').hidden, 'Close removes a panel from the layout');
+  const choice = document.querySelector('[data-panel-choice="imu"]');
+  choice.checked=true; choice.dispatchEvent(new Event('change',{bubbles:true}));
+  check(!p('imu').hidden, 'Panels menu restores a closed panel');
+  p('imu').querySelector('[data-panel-action="minimize"]').click();
+  check(p('imu').classList.contains('minimized') && !q('imuCanvas').offsetHeight, 'Minimize actually hides panel contents');
+  p('imu').querySelector('[data-panel-action="minimize"]').click();
+  check(!p('imu').classList.contains('minimized'), 'Minimized panel restores');
+  const grip=p('imu').querySelector('.panel-resize'), before=p('imu').getBoundingClientRect();
+  grip.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));
+  grip.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+  const after=p('imu').getBoundingClientRect();
+  check(after.width<before.width && after.height>before.height, 'Keyboard resize changes actual width and height independently');
+  q('layoutLock').click();
+  const lockedWidth=p('imu').offsetWidth;
+  grip.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+  check(p('imu').offsetWidth===lockedWidth, 'Layout lock prevents resizing');
+  q('layoutLock').click();
+  p('imu').querySelector('.maximize').click();
+  check(p('imu').classList.contains('maximized') && p('imu').offsetWidth>after.width, 'Maximize expands the actual panel');
+  window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+  check(!p('imu').classList.contains('maximized'), 'Escape restores maximized panel');
+  const oldOrder=[...q('missionGrid').children].map(n=>n.dataset.panel).join(',');
+  p('video').querySelector('[data-panel-action="earlier"]').click();
+  check([...q('missionGrid').children].map(n=>n.dataset.panel).join(',')!==oldOrder, 'Panel order is rearrangeable without drag-only controls');
+  for (const id of ['imu','video','signals']) p(id).querySelector('[data-panel-action="close"]').click();
+  check(!q('workspaceEmpty').hidden, 'Closing every panel leaves a visible recovery path');
+  q('restorePanels').click();
+  check(['imu','video','signals'].every(id=>!p(id).hidden), 'Restore all brings every panel back');
+  q('toggleNav').click();
+  check(document.querySelector('.sidebar').hidden===true, 'Library sidebar can collapse');
+  q('toggleNav').click();
+  check(!document.querySelector('.sidebar').hidden, 'Library sidebar can reopen');
+  q('toggleInspector').click();
+  check(document.querySelector('.inspector').hidden===false, 'Health inspector can reopen');
+  q('toggleInspector').click();
+  check(document.querySelector('.inspector').hidden, 'Health inspector can collapse');
+  q('focusWorkspace').click();
+  check(document.body.classList.contains('workspace-focus') && document.querySelector('.sidebar').hidden, 'Focus mode gives space to instruments');
+  q('focusWorkspace').click();
+  change('layoutPreset','laptop');
+  check(p('video').hidden && p('imu').hidden && !p('signals').hidden, 'Laptop preset prioritizes telemetry and hides unused panels');
+  change('layoutPreset','all');
+  check(['imu','video','signals'].every(id=>!p(id).hidden), 'All-instruments preset restores modules');
+  // Resizing and visibility are persisted, not just reflected in button captions.
+  p('imu').querySelector('.panel-resize').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));
+  p('video').querySelector('[data-panel-action="close"]').click();
+  w.saveLayout();
+  const saved=JSON.parse(localStorage.getItem(w.layoutKey()));
+  check(saved.version===2 && saved.panels.video.hidden && saved.panels.imu.width>0, 'Saved layout includes independent width, height and visibility');
+  sessionStorage.setItem('orbital.workspace.expected', JSON.stringify(saved));
+  await sleep(1000);
+  const frames=orbitalMission.performance.backgroundDraws, polls=daqView.pollCount;
+  await sleep(700);
+  check(orbitalMission.performance.backgroundDraws===frames, 'Effects off stops background drawing rather than hiding animation');
+  check(daqView.pollCount===polls, 'Paused completed replay does not repeatedly fetch full snapshots');
+  check(q('bgVideo').paused && !q('bgVideo').getAttribute('src'), 'Background video decoding is stopped when effects are off');
+  // A connected virtual device must not supply a hardware-mode attitude pose.
+  q('modeSimulation').click();
+  if (orbitalMission.controller?.state!=='DISCONNECTED') {
+    q('disconnectController').click(); await wait(()=>orbitalMission.controller.state==='DISCONNECTED','virtual disconnect');
+  }
+  q('connectController').click(); await wait(()=>orbitalMission.controller.state==='CONNECTED','virtual connect');
+  q('modeHardware').click();
+  await sleep(400);
+  check(!orbitalMission.imu?.available, 'Hardware attitude never falls back to virtual measurements');
+  q('modeSimulation').click(); q('disconnectController').click();
+  await wait(()=>orbitalMission.controller.state==='DISCONNECTED','cleanup');
+  q('modeHardware').click();
+  check(daqView.errors.length===0 && orbitalMission.errors.length===0, 'No application errors during workspace interactions');
+  check(document.documentElement.scrollWidth<=innerWidth, 'No horizontal page overflow');
+  workspaceQA.done=true;
+})().catch(error=>{workspaceQA.error=error.stack; workspaceQA.done=true;});

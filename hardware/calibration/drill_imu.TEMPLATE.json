@@ -1,0 +1,60 @@
+{
+  "schema": "orbital-daq-calibration",
+  "schema_version": 1,
+  "status": "TEMPLATE",
+  "template_note": "TEMPLATE: every value is null; this is not a real calibration and tools/daqcal/apply.py refuses it. Real calibration files are written by the tool named in \"tool\" from a measured session; do not type numbers into this file.",
+  "id": "TEMPLATE-drill_imu",
+  "date": null,
+  "channel": "drill_imu",
+  "provenance": "UNSPECIFIED",
+  "model": {
+    "type": "six_position",
+    "accel_bias_counts": {
+      "x": null,
+      "y": null,
+      "z": null
+    },
+    "accel_counts_per_g": {
+      "x": null,
+      "y": null,
+      "z": null
+    },
+    "accel_nominal_counts_per_g": null,
+    "accel_scale_error": {
+      "x": null,
+      "y": null,
+      "z": null
+    },
+    "gyro_bias_counts": {
+      "x": null,
+      "y": null,
+      "z": null
+    },
+    "gyro_dps_per_lsb": null,
+    "gyro_scale": "nominal datasheet sensitivity",
+    "equation": "a_g = (counts - accel_bias_counts) / accel_counts_per_g; w_dps = (counts - gyro_bias_counts) * gyro_dps_per_lsb",
+    "accel_range_g": null,
+    "gyro_range_dps": null
+  },
+  "units": {
+    "input": "counts",
+    "accel": "g",
+    "gyro": "deg/s"
+  },
+  "sensor_config": null,
+  "applied_loads": [],
+  "source": {
+    "table": null,
+    "session_id": null,
+    "session_path": null,
+    "segments": [],
+    "session_provenance": null
+  },
+  "operator_note": "",
+  "tool": {
+    "name": "tools/daqcal/imu6.py",
+    "version": "w4-1"
+  },
+  "fit_statistics": null,
+  "checks": []
+}

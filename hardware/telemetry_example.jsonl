@@ -1,0 +1,5 @@
+{"type":"hello","protocol":"orbital-daq/1","device_id":"EXAMPLE-ONLY-NOT-HARDWARE","boot_id":"example-boot-1","firmware":"synthetic-protocol-example","provenance":"SYNTHETIC","channels":[{"id":"frame_ax_raw","name":"Example raw frame acceleration","unit":"count","rate_hz":20,"calibration_id":"UNVERIFIED"},{"id":"axial_adc_raw","name":"Example raw axial ADC","unit":"count","rate_hz":10,"calibration_id":"UNVERIFIED"}]}
+{"type":"sample","boot_id":"example-boot-1","sequence":0,"timestamp_us":1000000,"values":{"frame_ax_raw":123,"axial_adc_raw":456}}
+{"type":"sample","boot_id":"example-boot-1","sequence":1,"timestamp_us":1050000,"values":{"frame_ax_raw":124}}
+{"type":"sample","boot_id":"example-boot-1","sequence":2,"timestamp_us":1100000,"values":{"frame_ax_raw":125,"axial_adc_raw":457}}
+{"type":"heartbeat","boot_id":"example-boot-1"}

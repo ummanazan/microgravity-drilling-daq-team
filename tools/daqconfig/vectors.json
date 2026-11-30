@@ -1,0 +1,1924 @@
+{
+ "evaluate": [
+  {
+   "name": "good_file_all_defaults",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "# layout as built in\nversion = 1\nframe_imu = wire0, 416\ndrill_imu = wire1, 833\naxial_adc = wire1, 320\ntorque_adc = wire2, 320\npower = wire0, 50\n",
+   "expect": {
+    "from_file": true,
+    "reason": "NONE",
+    "problem_count": 0,
+    "problems": [],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "good_mixed_case_addresses_and_none",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "VERSION=1\nFrame_IMU = WIRE0\n  drill_imu=wire1,0x6B,416   # drill on the alternate address\naxial_adc = wire1\ntorque_adc=wire2,0x2a,80\npower = none\r\n# a comment with a non-ASCII byte is fine: \u00b5\n",
+   "expect": {
+    "from_file": true,
+    "reason": "NONE",
+    "problem_count": 0,
+    "problems": [],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      107,
+      416
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      42,
+      80
+     ],
+     [
+      4,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "good_crlf_and_tabs",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version\t=\t1\r\nframe_imu = wire2, 0x6A, 208\r\ndrill_imu = none\r\naxial_adc = wire0, 10\r\ntorque_adc = wire1, 40\r\npower = wire2, 0x61, 50\r\n",
+   "expect": {
+    "from_file": true,
+    "reason": "NONE",
+    "problem_count": 0,
+    "problems": [],
+    "roles": [
+     [
+      2,
+      106,
+      208
+     ],
+     [
+      4,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      10
+     ],
+     [
+      1,
+      0,
+      40
+     ],
+     [
+      2,
+      97,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "good_two_imus_one_bus_low_rate",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 1\nframe_imu = wire0, 0x6A, 416\ndrill_imu = wire0, 0x6B, 416\naxial_adc = wire1\ntorque_adc = wire2\npower = wire0\n",
+   "expect": {
+    "from_file": true,
+    "reason": "NONE",
+    "problem_count": 0,
+    "problems": [],
+    "roles": [
+     [
+      0,
+      106,
+      416
+     ],
+     [
+      0,
+      107,
+      416
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "drill_spi_build_drill_on_spi",
+   "build": "drill_spi",
+   "file_state": "PRESENT",
+   "text": "version = 1\nframe_imu = wire0\ndrill_imu = spi\naxial_adc = wire1\ntorque_adc = wire2\npower = wire0\n",
+   "expect": {
+    "from_file": true,
+    "reason": "NONE",
+    "problem_count": 0,
+    "problems": [],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      3,
+      0,
+      1666
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "no_file",
+   "build": "default",
+   "file_state": "NO_FILE",
+   "text": "",
+   "expect": {
+    "from_file": false,
+    "reason": "NO_FILE",
+    "problem_count": 0,
+    "problems": [],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "no_card",
+   "build": "default",
+   "file_state": "NO_CARD",
+   "text": "",
+   "expect": {
+    "from_file": false,
+    "reason": "NO_CARD",
+    "problem_count": 0,
+    "problems": [],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "read_error",
+   "build": "drill_spi",
+   "file_state": "READ_ERROR",
+   "text": "",
+   "expect": {
+    "from_file": false,
+    "reason": "READ_ERROR",
+    "problem_count": 0,
+    "problems": [],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      3,
+      0,
+      1666
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "empty_file",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 6,
+    "problems": [
+     [
+      0,
+      "MISSING_VERSION",
+      "version = 1 is missing"
+     ],
+     [
+      0,
+      "MISSING_ROLE",
+      "frame_imu is missing (write frame_imu = none to switch it off)"
+     ],
+     [
+      0,
+      "MISSING_ROLE",
+      "drill_imu is missing (write drill_imu = none to switch it off)"
+     ],
+     [
+      0,
+      "MISSING_ROLE",
+      "axial_adc is missing (write axial_adc = none to switch it off)"
+     ],
+     [
+      0,
+      "MISSING_ROLE",
+      "torque_adc is missing (write torque_adc = none to switch it off)"
+     ],
+     [
+      0,
+      "MISSING_ROLE",
+      "power is missing (write power = none to switch it off)"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "typo_in_key",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 1\nfram_imu = wire0\ndrill_imu = wire1\naxial_adc = wire1\ntorque_adc = wire2\npower = wire0\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 2,
+    "problems": [
+     [
+      2,
+      "UNKNOWN_KEY",
+      "unknown key 'fram_imu'"
+     ],
+     [
+      0,
+      "MISSING_ROLE",
+      "frame_imu is missing (write frame_imu = none to switch it off)"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "syntax_errors",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version 1\nversion = 1\n= wire0\nframe_imu =\nframe_imu = wire0\ndrill_imu = wire1\ndrill_imu = wire2\naxial_adc = wire1\ntorque_adc = wire2\npower = wire0\nversion = 1\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 5,
+    "problems": [
+     [
+      1,
+      "NO_EQUALS",
+      "expected key = value"
+     ],
+     [
+      3,
+      "NO_KEY",
+      "missing key before ="
+     ],
+     [
+      4,
+      "NO_VALUE",
+      "missing value after ="
+     ],
+     [
+      7,
+      "DUPLICATE",
+      "drill_imu given twice (first on line 6)"
+     ],
+     [
+      11,
+      "DUPLICATE",
+      "version given twice (first on line 2)"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "bad_version",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 2\nframe_imu = wire0\ndrill_imu = wire1\naxial_adc = wire1\ntorque_adc = wire2\npower = wire0\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 1,
+    "problems": [
+     [
+      1,
+      "BAD_VERSION",
+      "version must be 1"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "bus_errors",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 1\nframe_imu = wire3\ndrill_imu = none, 833\naxial_adc = wire1, 0x2A, 320, 10\ntorque_adc = wire2,,320\npower = i2c0\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 5,
+    "problems": [
+     [
+      2,
+      "BAD_BUS",
+      "unknown bus 'wire3' (use wire0, wire1, wire2 or none)"
+     ],
+     [
+      3,
+      "NONE_EXTRA",
+      "none takes no address or rate"
+     ],
+     [
+      4,
+      "TOO_MANY_ITEMS",
+      "too many items (use bus, address, rate)"
+     ],
+     [
+      5,
+      "EMPTY_ITEM",
+      "empty item in the value"
+     ],
+     [
+      6,
+      "BAD_BUS",
+      "unknown bus 'i2c0' (use wire0, wire1, wire2 or none)"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "address_errors",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 1\nframe_imu = wire0, 0x6C\ndrill_imu = wire1, 0x123\naxial_adc = wire1, 0x2B\ntorque_adc = wire2, 0x2A, 0x2A\npower = wire0, 0x70\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 5,
+    "problems": [
+     [
+      2,
+      "BAD_ADDRESS",
+      "ISM330DHCX address must be 0x6A or 0x6B"
+     ],
+     [
+      3,
+      "BAD_ITEM",
+      "cannot read '0x123' (an address is hex like 0x6A, a rate is a number)"
+     ],
+     [
+      4,
+      "BAD_ADDRESS",
+      "NAU7802 address must be 0x2A"
+     ],
+     [
+      5,
+      "TWO_ADDRESSES",
+      "two addresses given"
+     ],
+     [
+      6,
+      "BAD_ADDRESS",
+      "ACS37800 address must be 0x60 to 0x6F"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "rate_errors",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 1\nframe_imu = wire0, 500\ndrill_imu = wire1, 1666\naxial_adc = wire1, 25\ntorque_adc = wire2, 320, 0x2A\npower = wire0, 50, 50\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 5,
+    "problems": [
+     [
+      2,
+      "BAD_RATE",
+      "500 Hz is not allowed for ISM330DHCX (allowed: 104, 208, 416, 833, or 1666 on spi)"
+     ],
+     [
+      3,
+      "RATE_NEEDS_SPI",
+      "1666 Hz needs spi (I2C is too slow for it)"
+     ],
+     [
+      4,
+      "BAD_RATE",
+      "25 Hz is not allowed for NAU7802 (allowed: 10, 20, 40, 80, 320)"
+     ],
+     [
+      5,
+      "ADDRESS_AFTER_RATE",
+      "the address must come before the rate"
+     ],
+     [
+      6,
+      "TWO_RATES",
+      "two rates given"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "word_instead_of_number",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 1\nframe_imu = wire0, fast\ndrill_imu = wire1, 123456\naxial_adc = wire1\ntorque_adc = wire2\npower = wire0\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 2,
+    "problems": [
+     [
+      2,
+      "BAD_ITEM",
+      "cannot read 'fast' (an address is hex like 0x6A, a rate is a number)"
+     ],
+     [
+      3,
+      "BAD_ITEM",
+      "cannot read '123456' (an address is hex like 0x6A, a rate is a number)"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "spi_in_default_build",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 1\nframe_imu = wire0\ndrill_imu = spi\naxial_adc = wire1\ntorque_adc = wire2\npower = wire0\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 1,
+    "problems": [
+     [
+      3,
+      "SPI_BUILD",
+      "spi needs the drill_spi build"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "spi_misuse_in_drill_spi_build",
+   "build": "drill_spi",
+   "file_state": "PRESENT",
+   "text": "version = 1\nframe_imu = spi\ndrill_imu = spi, 0x6A\naxial_adc = wire1\ntorque_adc = wire2\npower = wire0\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 2,
+    "problems": [
+     [
+      2,
+      "SPI_ROLE",
+      "only drill_imu can use spi"
+     ],
+     [
+      3,
+      "SPI_ADDRESS",
+      "spi takes no address"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      3,
+      0,
+      1666
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "clashes",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 1\nframe_imu = wire0\ndrill_imu = wire0\naxial_adc = wire1\ntorque_adc = wire1\npower = wire2, 0x60\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 2,
+    "problems": [
+     [
+      3,
+      "CLASH",
+      "drill_imu clashes with frame_imu on wire0 at 0x6A"
+     ],
+     [
+      5,
+      "CLASH",
+      "torque_adc clashes with axial_adc on wire1 at 0x2A"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "overloaded_bus",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 1\nframe_imu = wire0, 0x6A, 833\ndrill_imu = wire0, 0x6B, 833\naxial_adc = wire1\ntorque_adc = wire2\npower = wire0\n",
+   "expect": {
+    "from_file": false,
+    "reason": "OVERLOAD",
+    "problem_count": 1,
+    "problems": [
+     [
+      0,
+      "BUS_LOAD",
+      "wire0 would be 105.0% busy (limit 70%)"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "file_too_big",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 1\n",
+   "pad": [
+    "# padding line\n",
+    146
+   ],
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 1,
+    "problems": [
+     [
+      0,
+      "FILE_TOO_BIG",
+      "file is larger than 2048 bytes"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "line_too_long_and_bad_char",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 1\n# this comment line is far too long: 0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678\nframe_imu = wire0\u00b5\ndrill_imu = wire1\naxial_adc = wire1\ntorque_adc = wire2\npower = wire0\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 3,
+    "problems": [
+     [
+      2,
+      "LINE_TOO_LONG",
+      "line is longer than 120 characters"
+     ],
+     [
+      3,
+      "BAD_CHAR",
+      "unexpected character (use plain ASCII text)"
+     ],
+     [
+      0,
+      "MISSING_ROLE",
+      "frame_imu is missing (write frame_imu = none to switch it off)"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "more_than_eight_problems",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 16,
+    "problems": [
+     [
+      1,
+      "NO_EQUALS",
+      "expected key = value"
+     ],
+     [
+      2,
+      "NO_EQUALS",
+      "expected key = value"
+     ],
+     [
+      3,
+      "NO_EQUALS",
+      "expected key = value"
+     ],
+     [
+      4,
+      "NO_EQUALS",
+      "expected key = value"
+     ],
+     [
+      5,
+      "NO_EQUALS",
+      "expected key = value"
+     ],
+     [
+      6,
+      "NO_EQUALS",
+      "expected key = value"
+     ],
+     [
+      7,
+      "NO_EQUALS",
+      "expected key = value"
+     ],
+     [
+      8,
+      "NO_EQUALS",
+      "expected key = value"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "long_word_is_cut",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 1\nframe_imu_with_a_very_long_name = wire0\nframe_imu = wire0\ndrill_imu = wire1\naxial_adc = wire1\ntorque_adc = wire2\npower = wire0\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 1,
+    "problems": [
+     [
+      2,
+      "UNKNOWN_KEY",
+      "unknown key 'frame_imu_with_a'"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "quote_in_word_is_reported_plainly",
+   "build": "default",
+   "file_state": "PRESENT",
+   "text": "version = 1\n\"frame\\imu = wire0\nframe_imu = wire0\ndrill_imu = wire1\naxial_adc = wire1\ntorque_adc = wire2\npower = wire0\n",
+   "expect": {
+    "from_file": false,
+    "reason": "INVALID",
+    "problem_count": 1,
+    "problems": [
+     [
+      2,
+      "UNKNOWN_KEY",
+      "unknown key '\"frame\\imu'"
+     ]
+    ],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      1,
+      0,
+      833
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "synth_checks_but_does_not_apply",
+   "build": "synth",
+   "file_state": "PRESENT",
+   "text": "version = 1\nframe_imu = wire1\ndrill_imu = none\naxial_adc = wire0\ntorque_adc = wire2\npower = none\n",
+   "expect": {
+    "from_file": false,
+    "reason": "SYNTH_CHECKED",
+    "problem_count": 0,
+    "problems": [],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      3,
+      0,
+      1666
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "name": "synth_no_file",
+   "build": "synth",
+   "file_state": "NO_FILE",
+   "text": "",
+   "expect": {
+    "from_file": false,
+    "reason": "SYNTH_NO_FILE",
+    "problem_count": 0,
+    "problems": [],
+    "roles": [
+     [
+      0,
+      0,
+      416
+     ],
+     [
+      3,
+      0,
+      1666
+     ],
+     [
+      1,
+      0,
+      320
+     ],
+     [
+      2,
+      0,
+      320
+     ],
+     [
+      0,
+      0,
+      50
+     ]
+    ]
+   }
+  }
+ ],
+ "match": [
+  {
+   "name": "frame_found",
+   "role": 0,
+   "config": [
+    0,
+    0,
+    416
+   ],
+   "detected": [
+    [
+     0,
+     106,
+     "ISM330DHCX"
+    ],
+    [
+     0,
+     96,
+     "ACS37800"
+    ]
+   ],
+   "expect": [
+    "FOUND",
+    106,
+    "frame IMU found on wire0 at 0x6A"
+   ]
+  },
+  {
+   "name": "frame_found_alone_like_the_board",
+   "role": 0,
+   "config": [
+    0,
+    0,
+    416
+   ],
+   "detected": [
+    [
+     0,
+     106,
+     "ISM330DHCX"
+    ]
+   ],
+   "expect": [
+    "FOUND",
+    106,
+    "frame IMU found on wire0 at 0x6A"
+   ]
+  },
+  {
+   "name": "frame_found_on_alternate_address",
+   "role": 0,
+   "config": [
+    0,
+    0,
+    416
+   ],
+   "detected": [
+    [
+     0,
+     107,
+     "ISM330DHCX"
+    ]
+   ],
+   "expect": [
+    "FOUND",
+    107,
+    "frame IMU found on wire0 at 0x6B"
+   ]
+  },
+  {
+   "name": "drill_on_the_wrong_bus",
+   "role": 1,
+   "config": [
+    1,
+    0,
+    833
+   ],
+   "detected": [
+    [
+     0,
+     106,
+     "ISM330DHCX"
+    ],
+    [
+     1,
+     42,
+     "NAU7802"
+    ],
+    [
+     2,
+     106,
+     "ISM330DHCX"
+    ]
+   ],
+   "expect": [
+    "ABSENT",
+    0,
+    "drill IMU expected on wire1 at 0x6A or 0x6B; ISM330DHCX found on wire0 0x6A, wire2 0x6A"
+   ]
+  },
+  {
+   "name": "frame_explicit_address_not_answering",
+   "role": 0,
+   "config": [
+    0,
+    107,
+    416
+   ],
+   "detected": [
+    [
+     0,
+     106,
+     "ISM330DHCX"
+    ]
+   ],
+   "expect": [
+    "ABSENT",
+    0,
+    "frame IMU expected on wire0 at 0x6B; ISM330DHCX found on wire0 0x6A"
+   ]
+  },
+  {
+   "name": "frame_lsm6dso_unsupported",
+   "role": 0,
+   "config": [
+    0,
+    0,
+    416
+   ],
+   "detected": [
+    [
+     0,
+     106,
+     "LSM6DSO"
+    ]
+   ],
+   "expect": [
+    "WRONG_ID",
+    106,
+    "frame IMU expected on wire0 at 0x6A or 0x6B; found LSM6DSO-family IMU, unsupported at 0x6A instead"
+   ]
+  },
+  {
+   "name": "torque_unknown_device_at_0x2a",
+   "role": 3,
+   "config": [
+    2,
+    0,
+    320
+   ],
+   "detected": [
+    [
+     2,
+     42,
+     "UNKNOWN"
+    ]
+   ],
+   "expect": [
+    "WRONG_ID",
+    42,
+    "torque ADC expected on wire2 at 0x2A; found unknown device at 0x2A instead"
+   ]
+  },
+  {
+   "name": "axial_nowhere",
+   "role": 2,
+   "config": [
+    1,
+    0,
+    320
+   ],
+   "detected": [],
+   "expect": [
+    "ABSENT",
+    0,
+    "axial ADC expected on wire1 at 0x2A; no NAU7802 found on any bus"
+   ]
+  },
+  {
+   "name": "power_auto_finds_first_acs",
+   "role": 4,
+   "config": [
+    0,
+    0,
+    50
+   ],
+   "detected": [
+    [
+     0,
+     97,
+     "ACS37800"
+    ],
+    [
+     0,
+     98,
+     "ACS37800"
+    ],
+    [
+     0,
+     106,
+     "ISM330DHCX"
+    ]
+   ],
+   "expect": [
+    "FOUND",
+    97,
+    "power sensor found on wire0 at 0x61"
+   ]
+  },
+  {
+   "name": "power_explicit_0x6a_accepts_unknown",
+   "role": 4,
+   "config": [
+    1,
+    106,
+    50
+   ],
+   "detected": [
+    [
+     1,
+     106,
+     "UNKNOWN"
+    ]
+   ],
+   "expect": [
+    "FOUND",
+    106,
+    "power sensor found on wire1 at 0x6A"
+   ]
+  },
+  {
+   "name": "power_elsewhere_list_is_capped",
+   "role": 4,
+   "config": [
+    2,
+    0,
+    50
+   ],
+   "detected": [
+    [
+     0,
+     96,
+     "ACS37800"
+    ],
+    [
+     0,
+     97,
+     "ACS37800"
+    ],
+    [
+     1,
+     98,
+     "ACS37800"
+    ],
+    [
+     1,
+     99,
+     "ACS37800"
+    ],
+    [
+     1,
+     100,
+     "ACS37800"
+    ]
+   ],
+   "expect": [
+    "ABSENT",
+    0,
+    "power sensor expected on wire2 at 0x60 to 0x6F; ACS37800 found on wire0 0x60, wire0 0x61, wire1 0x62, wire1 0x63"
+   ]
+  },
+  {
+   "name": "drill_disabled",
+   "role": 1,
+   "config": [
+    4,
+    0,
+    0
+   ],
+   "detected": [
+    [
+     1,
+     106,
+     "ISM330DHCX"
+    ]
+   ],
+   "expect": [
+    "DISABLED",
+    0,
+    "drill IMU switched off (none)"
+   ]
+  },
+  {
+   "name": "drill_on_spi",
+   "role": 1,
+   "config": [
+    3,
+    0,
+    1666
+   ],
+   "detected": [],
+   "expect": [
+    "SPI",
+    0,
+    "drill IMU on spi (CS pin 10)"
+   ]
+  }
+ ],
+ "classify": [
+  [
+   106,
+   true,
+   107,
+   "ISM330DHCX"
+  ],
+  [
+   107,
+   true,
+   107,
+   "ISM330DHCX"
+  ],
+  [
+   107,
+   true,
+   108,
+   "LSM6DSO"
+  ],
+  [
+   106,
+   false,
+   0,
+   "UNKNOWN"
+  ],
+  [
+   106,
+   true,
+   106,
+   "UNKNOWN"
+  ],
+  [
+   42,
+   true,
+   15,
+   "NAU7802"
+  ],
+  [
+   42,
+   true,
+   31,
+   "NAU7802"
+  ],
+  [
+   42,
+   true,
+   14,
+   "UNKNOWN"
+  ],
+  [
+   42,
+   false,
+   15,
+   "UNKNOWN"
+  ],
+  [
+   96,
+   false,
+   0,
+   "ACS37800"
+  ],
+  [
+   111,
+   false,
+   0,
+   "ACS37800"
+  ],
+  [
+   80,
+   false,
+   0,
+   "UNKNOWN"
+  ],
+  [
+   8,
+   false,
+   0,
+   "UNKNOWN"
+  ]
+ ],
+ "load": [
+  {
+   "name": "default_layout",
+   "roles": [
+    [
+     0,
+     0,
+     416
+    ],
+    [
+     1,
+     0,
+     833
+    ],
+    [
+     1,
+     0,
+     320
+    ],
+    [
+     2,
+     0,
+     320
+    ],
+    [
+     0,
+     0,
+     50
+    ]
+   ],
+   "expect_ns": [
+    275650912,
+    641005825,
+    125024000
+   ]
+  },
+  {
+   "name": "drill_spi_layout",
+   "roles": [
+    [
+     0,
+     0,
+     416
+    ],
+    [
+     3,
+     0,
+     1666
+    ],
+    [
+     1,
+     0,
+     320
+    ],
+    [
+     2,
+     0,
+     320
+    ],
+    [
+     0,
+     0,
+     50
+    ]
+   ],
+   "expect_ns": [
+    275650912,
+    125024000,
+    125024000
+   ]
+  },
+  {
+   "name": "slow_everything",
+   "roles": [
+    [
+     0,
+     0,
+     104
+    ],
+    [
+     1,
+     0,
+     208
+    ],
+    [
+     1,
+     0,
+     10
+    ],
+    [
+     2,
+     0,
+     80
+    ],
+    [
+     2,
+     0,
+     50
+    ]
+   ],
+   "expect_ns": [
+    62641914,
+    130337734,
+    48916000
+   ]
+  }
+ ],
+ "poll_ticks": [
+  [
+   104,
+   43
+  ],
+  [
+   208,
+   21
+  ],
+  [
+   416,
+   10
+  ],
+  [
+   833,
+   5
+  ],
+  [
+   1666,
+   2
+  ],
+  [
+   10,
+   454
+  ],
+  [
+   20,
+   227
+  ],
+  [
+   40,
+   113
+  ],
+  [
+   80,
+   56
+  ],
+  [
+   320,
+   14
+  ]
+ ],
+ "setup": [
+  {
+   "name": "frame_found_then_silent_like_the_board",
+   "note": "frame IMU found on wire0 at 0x6A",
+   "failure": "NO_ANSWER",
+   "register": "WHO_AM_I",
+   "reg_address": 15,
+   "got": 0,
+   "expected": 0,
+   "expect": [
+    "SETUP_FAILED",
+    "frame IMU found on wire0 at 0x6A; setup failed: no answer reading WHO_AM_I (0x0F)"
+   ]
+  },
+  {
+   "name": "torque_revision_changed",
+   "note": "torque ADC found on wire2 at 0x2A",
+   "failure": "WRONG_ID",
+   "register": "REVISION_ID[3:0]",
+   "reg_address": 31,
+   "got": 12,
+   "expected": 15,
+   "expect": [
+    "WRONG_ID",
+    "torque ADC found on wire2 at 0x2A; setup failed: REVISION_ID[3:0] (0x1F) read 0x0C, expected 0x0F"
+   ]
+  },
+  {
+   "name": "drill_ctrl1_not_kept",
+   "note": "drill IMU found on wire1 at 0x6B",
+   "failure": "NOT_KEPT",
+   "register": "CTRL1_XL",
+   "reg_address": 16,
+   "got": 0,
+   "expected": 116,
+   "expect": [
+    "CONFIG_MISMATCH",
+    "drill IMU found on wire1 at 0x6B; setup failed: CTRL1_XL (0x10) read back 0x00, expected 0x74"
+   ]
+  },
+  {
+   "name": "long_note_is_cut",
+   "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "failure": "NO_ANSWER",
+   "register": "VRMS_IRMS",
+   "reg_address": 32,
+   "got": 0,
+   "expected": 0,
+   "expect": [
+    "SETUP_FAILED",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx; setup"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,70 @@
+{
+  "id": "microgravity",
+  "name": "Microgravity drilling",
+  "description": "Reduced-gravity drill test bench. All demo signals are synthetic.",
+  "simulator": "drill",
+  "sample_rate_hz": 20,
+  "channels": [
+    {"id":"apparent_g","name":"Apparent acceleration","unit":"g","rate_hz":20,"color":"#6eb6ff","kind":"synthetic","panel":"Flight condition","requires_calibration":true,"calibration_source":"frame_az"},
+    {"id":"axial_force","name":"Axial force","unit":"N","rate_hz":20,"color":"#59d9bb","kind":"synthetic","panel":"Drill loads","requires_calibration":true,"calibration_source":"axial_counts"},
+    {"id":"torque","name":"Reaction torque","unit":"N m","rate_hz":20,"color":"#ffba6b","kind":"synthetic derived","panel":"Drill loads","requires_calibration":true,"calibration_source":"torque_counts"},
+    {"id":"rpm","name":"Spindle speed","unit":"rpm","rate_hz":20,"color":"#a9a1ff","kind":"synthetic","panel":"Drive performance","requires_calibration":true,"calibration_source":"rpm_period_ticks"},
+    {"id":"power","name":"Electrical input power","unit":"W","rate_hz":20,"color":"#efd274","kind":"synthetic","panel":"Drive performance","requires_calibration":true,"calibration_source":"power_reg20, power_reg21"},
+    {"id":"depth","name":"Estimated feed depth","unit":"mm","rate_hz":20,"color":"#59d9bb","kind":"synthetic estimated","panel":"Force vs depth","requires_calibration":true,"calibration_source":"none (no depth sensor)"},
+    {"id":"voltage","name":"Bus voltage","unit":"V","rate_hz":20,"color":"#6eb6ff","kind":"synthetic","panel":"Electrical","requires_calibration":true,"calibration_source":"power_reg20, power_reg21"},
+    {"id":"current","name":"Bus current","unit":"A","rate_hz":20,"color":"#ffba6b","kind":"synthetic","panel":"Electrical","requires_calibration":true,"calibration_source":"power_reg20, power_reg21"},
+    {"id":"vibration","name":"Drill acceleration RMS proxy","unit":"g","rate_hz":20,"color":"#a9a1ff","kind":"synthetic illustrative","panel":"Flight condition","requires_calibration":true,"calibration_source":"drill_ax, drill_ay, drill_az"},
+    {"id":"frame_roll","name":"Frame roll","unit":"deg","rate_hz":20,"color":"#6eb6ff","kind":"synthetic orientation","panel":"IMU","requires_calibration":true,"calibration_source":"frame IMU (no fusion implemented)"},
+    {"id":"frame_pitch","name":"Frame pitch","unit":"deg","rate_hz":20,"color":"#59d9bb","kind":"synthetic orientation","panel":"IMU","requires_calibration":true,"calibration_source":"frame IMU (no fusion implemented)"},
+    {"id":"frame_yaw","name":"Frame yaw","unit":"deg","rate_hz":20,"color":"#ffba6b","kind":"synthetic orientation","panel":"IMU","requires_calibration":true,"calibration_source":"frame IMU (no fusion implemented)"},
+    {"id":"drill_roll","name":"Drill roll","unit":"deg","rate_hz":20,"color":"#6eb6ff","kind":"synthetic orientation","panel":"IMU","requires_calibration":true,"calibration_source":"drill IMU (no fusion implemented)"},
+    {"id":"drill_pitch","name":"Drill pitch","unit":"deg","rate_hz":20,"color":"#59d9bb","kind":"synthetic orientation","panel":"IMU","requires_calibration":true,"calibration_source":"drill IMU (no fusion implemented)"},
+    {"id":"drill_yaw","name":"Drill yaw","unit":"deg","rate_hz":20,"color":"#ffba6b","kind":"synthetic orientation","panel":"IMU","requires_calibration":true,"calibration_source":"drill IMU (no fusion implemented)"}
+  ],
+  "device_channels": [
+    {"id":"frame_ax","name":"Frame IMU accel X","unit":"counts","rate_hz":50,"source_rate_hz":416,"color":"#6eb6ff","kind":"raw counts","requires_calibration":true},
+    {"id":"frame_ay","name":"Frame IMU accel Y","unit":"counts","rate_hz":50,"source_rate_hz":416,"color":"#59d9bb","kind":"raw counts","requires_calibration":true},
+    {"id":"frame_az","name":"Frame IMU accel Z","unit":"counts","rate_hz":50,"source_rate_hz":416,"color":"#ffba6b","kind":"raw counts","requires_calibration":true},
+    {"id":"frame_gx","name":"Frame IMU gyro X","unit":"counts","rate_hz":50,"source_rate_hz":416,"color":"#6eb6ff","kind":"raw counts","requires_calibration":true},
+    {"id":"frame_gy","name":"Frame IMU gyro Y","unit":"counts","rate_hz":50,"source_rate_hz":416,"color":"#59d9bb","kind":"raw counts","requires_calibration":true},
+    {"id":"frame_gz","name":"Frame IMU gyro Z","unit":"counts","rate_hz":50,"source_rate_hz":416,"color":"#ffba6b","kind":"raw counts","requires_calibration":true},
+    {"id":"drill_ax","name":"Drill IMU accel X","unit":"counts","rate_hz":50,"source_rate_hz":833,"color":"#6eb6ff","kind":"raw counts","requires_calibration":true},
+    {"id":"drill_ay","name":"Drill IMU accel Y","unit":"counts","rate_hz":50,"source_rate_hz":833,"color":"#59d9bb","kind":"raw counts","requires_calibration":true},
+    {"id":"drill_az","name":"Drill IMU accel Z","unit":"counts","rate_hz":50,"source_rate_hz":833,"color":"#ffba6b","kind":"raw counts","requires_calibration":true},
+    {"id":"drill_gx","name":"Drill IMU gyro X","unit":"counts","rate_hz":50,"source_rate_hz":833,"color":"#6eb6ff","kind":"raw counts","requires_calibration":true},
+    {"id":"drill_gy","name":"Drill IMU gyro Y","unit":"counts","rate_hz":50,"source_rate_hz":833,"color":"#59d9bb","kind":"raw counts","requires_calibration":true},
+    {"id":"drill_gz","name":"Drill IMU gyro Z","unit":"counts","rate_hz":50,"source_rate_hz":833,"color":"#ffba6b","kind":"raw counts","requires_calibration":true},
+    {"id":"axial_counts","name":"Axial load cell","unit":"counts","rate_hz":50,"source_rate_hz":320,"color":"#59d9bb","kind":"raw counts","requires_calibration":true,"calibrates_to":"axial_force"},
+    {"id":"torque_counts","name":"Torque load cell","unit":"counts","rate_hz":50,"source_rate_hz":320,"color":"#ffba6b","kind":"raw counts","requires_calibration":true,"calibrates_to":"torque"},
+    {"id":"power_reg20","name":"Power sensor register 0x20","unit":"raw","rate_hz":50,"source_rate_hz":null,"color":"#efd274","kind":"raw register","requires_calibration":true,"calibrates_to":"voltage, current"},
+    {"id":"power_reg21","name":"Power sensor register 0x21","unit":"raw","rate_hz":50,"source_rate_hz":null,"color":"#a9a1ff","kind":"raw register","requires_calibration":true,"calibrates_to":"power"},
+    {"id":"rpm_period_ticks","name":"RPM pulse period","unit":"ticks","rate_hz":50,"source_rate_hz":null,"color":"#a9a1ff","kind":"raw period","requires_calibration":true,"calibrates_to":"rpm"}
+  ],
+  "device_config": {
+    "version": 1,
+    "note": "Sensor layout for DAQCONFIG.TXT on the Teensy microSD card (docs/SENSOR_CONFIG.md). Matches the logger's built-in default layout. address null = the part's usual address (IMU 0x6A then 0x6B, NAU7802 0x2A, ACS37800 first answer in 0x60 to 0x6F).",
+    "roles": {
+      "frame_imu": {"bus":"wire0","address":null,"rate_hz":416},
+      "drill_imu": {"bus":"wire1","address":null,"rate_hz":833},
+      "axial_adc": {"bus":"wire1","address":null,"rate_hz":320},
+      "torque_adc": {"bus":"wire2","address":null,"rate_hz":320},
+      "power": {"bus":"wire0","address":null,"rate_hz":50}
+    }
+  },
+  "plots": [
+    {"name":"Flight condition","x":"time","channels":["apparent_g","vibration"]},
+    {"name":"Drill loads","x":"time","channels":["axial_force","torque"]},
+    {"name":"Drive performance","x":"time","channels":["rpm","power"]},
+    {"name":"Force vs estimated depth","x":"depth","channels":["axial_force"]}
+  ],
+  "device_plots": [
+    {"name":"Load cells (raw counts)","x":"time","channels":["axial_counts","torque_counts"]},
+    {"name":"Frame IMU accel (raw counts)","x":"time","channels":["frame_ax","frame_ay","frame_az"]},
+    {"name":"Drill IMU accel (raw counts)","x":"time","channels":["drill_ax","drill_ay","drill_az"]},
+    {"name":"Frame IMU gyro (raw counts)","x":"time","channels":["frame_gx","frame_gy","frame_gz"]},
+    {"name":"Drill IMU gyro (raw counts)","x":"time","channels":["drill_gx","drill_gy","drill_gz"]},
+    {"name":"Power registers (raw)","x":"time","channels":["power_reg20","power_reg21"]},
+    {"name":"RPM pulse period (raw ticks)","x":"time","channels":["rpm_period_ticks"]}
+  ],
+  "notes": "Simulator channels run at a 20 Hz demo cadence, not a hardware rate, and are calibrated-unit quantities that require calibration from the raw device channels before any real value exists. Device channels (orbital-daq/2) arrive at 50 Hz over USB as raw counts; source_rate_hz is the true sampling rate on the Teensy, whose microSD log is the primary record. Depth is estimated. Acceleration is an apparent specific-force proxy, not pure gravity. Torque and all other simulated signals are invented values, not calibrated measurements. No sensor fusion or motor commands."
+}

@@ -1,0 +1,7 @@
+# Needed only for the desktop window and the .exe build (tools/app/orbital_daq_app.py, build_exe.py).
+# The server itself needs only ../../requirements.txt (pyserial). Installed in .venv on 2026-11-21
+# with the team's approval; their own dependencies (pythonnet, clr_loader, bottle, proxy_tools, pefile,
+# altgraph, pyinstaller-hooks-contrib, pywin32-ctypes, cffi, pycparser, typing_extensions, packaging)
+# come with them.
+pywebview==6.2.1
+pyinstaller==6.22.3

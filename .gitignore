@@ -1,0 +1,30 @@
+# Python & test caches
+__pycache__/
+*.py[cod]
+.test-tmp/
+.venv/
+
+# Local firmware toolchain & binaries
+.tools/
+
+# Secrets, environment & private records
+.env
+.env.*
+!.env.example
+NATIVE_RECEIPT.json
+# dated private export folders (NAME_EXPORT_YYYY-MM-DD/)
+*_EXPORT_20*/
+
+# Runtime telemetry data & local run stores
+runs/
+
+# Large release packages, snapshots, and raw source archives
+dist/
+releases/
+sources/
+
+# Large orbital video loops (>100 MB exceeds GitHub limit; 2K textures stay tracked)
+web/assets/videos/
+
+# Retired local environments (kept for rollback, never committed)
+.venv-*/

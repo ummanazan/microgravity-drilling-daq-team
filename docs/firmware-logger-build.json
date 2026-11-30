@@ -1,0 +1,997 @@
+{
+  "status": "compiled",
+  "generated_utc": "2026-11-22T22:56:38+00:00",
+  "fqbn": "teensy:avr:teensy41:usb=serial,speed=600,opt=o2std,keys=en-us",
+  "arduino_cli": "v1.5.1",
+  "teensy_core": "1.62.0",
+  "sketch": "firmware\\orbital_daq_logger",
+  "loader_notification_hook_disabled": true,
+  "upload_requested": false,
+  "board_flashed": false,
+  "serial_port_opened": false,
+  "drivers_installed": false,
+  "physical_execution_tested": false,
+  "own_files_warning_free": true,
+  "source_files": [
+    {
+      "path": "firmware\\orbital_daq_logger\\bus_scan.cpp",
+      "sha256": "fc55974024b7b178709ef2eed6cecb9af8a6fa8e0b1a52fa0a187eea8153b1f6"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\bus_scan.h",
+      "sha256": "b8d08e500fd5dc148c1f6867604de524df96affbcff09ea898f765691a57c177"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\clock64.cpp",
+      "sha256": "22f8181a042b002adc2c17831a7b123286d425ac9174e9c9023e32c7de53f8d9"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\clock64.h",
+      "sha256": "a92537eb3432e0897606b8c7e7a8248f3aedec31fdc7bfc7976908309946fed2"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\cmd_link.cpp",
+      "sha256": "04ba7d39491ad475bfa71f67fc7760d3321e75551649c8b9c82e9c9ca2a3e999"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\cmd_link.h",
+      "sha256": "d722b52b4941bf460cae036ca500c96b440eed65158f382f018c2595742776f2"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\cmd_proto.cpp",
+      "sha256": "f4d5b3add6749ab4e99714713043bd9a7d85780641b8d6d3c28f8f879176185e"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\cmd_proto.h",
+      "sha256": "ebab0c407b1fcbb8d5c5faad2a24c946907033d7fc1b55d94426661edca9a14d"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\cmd_vectors.h",
+      "sha256": "69ccb4af405c2f9c2aa912050555eb50ee37bbcc41f15f8665d3349c105fd474"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\config.h",
+      "sha256": "d8e1bc672cdd65ecc909d26c5df9dcbe33642d545abf2f1727f95d278a134659"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\daqconfig.cpp",
+      "sha256": "fdfdd8a62c2bf735f0e1dcf2ffa2e8e13d92e028d00b69fca32b825bd3c99a98"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\daqconfig.h",
+      "sha256": "866108475d67b6eb8271aea61f6b1dafca0b55c875af05c63d722a1c917dee04"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\daqconfig_vectors.h",
+      "sha256": "392e30fdd4155170decdd9514f14dffcc2d1fcd75c70b3b98b61d05db2db5bdb"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\drivers.cpp",
+      "sha256": "72b4c9d00bc2b77036d997980bc68ad6beede5f01472c55000e09dcaee882487"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\drivers.h",
+      "sha256": "fb536fe26cd869b54b6526f7da95f04378c1991d129362242a7096d366cf3d0a"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\i2c_engine.cpp",
+      "sha256": "1cac66c00af6b8ade97d16d9ee44620de8bff35e0fe1e46a155d1180adbfce08"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\i2c_engine.h",
+      "sha256": "a0454a7ea6fc853ed755fbad75c100dfedc7e04301e4f3255040abd529c2771c"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\inputs.cpp",
+      "sha256": "d80083c383a2a9a12b3860b24b06f42101bab6ea212c03cc15bf5e2d2ef43756"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\inputs.h",
+      "sha256": "9b7421af8988a0a8615afb302b9707c01750ea1331e3a923795e5f7064499fb5"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\json_writer.h",
+      "sha256": "855534d3da881985cd0efbaa72b4754475e5b0b7777874cb5b1511399734e050"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\log_format.h",
+      "sha256": "3d8e98611efd170e29c40ecad2a432d6b919e0396c3aa9e59b39dda0d57343bd"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\orbital_daq_logger.ino",
+      "sha256": "b87d1397ba4e79ca1ecfa8a9dc1bd72661c2866a25aaba047c33de181000ca33"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\packer.cpp",
+      "sha256": "ab3965f6488704de131c199884817408da575ba873772bf0d41c4faeb1904a95"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\packer.h",
+      "sha256": "a1c9f140fa793313874220c091e372b8a8ea552cf2c23ea5eb900bac66699df6"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\pins.h",
+      "sha256": "f463cdb190bc3119141f2251a228056d9d8407e1fb99c898f74cb23eeaaa2a1f"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\ring.cpp",
+      "sha256": "68e9778a513b6d2b334bbb1c65b995286edd9a97f75fc5570c58f7b450f57e36"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\ring.h",
+      "sha256": "f0b1bdaa80ca66220221e5d8f63ee0c506670599dfca9ea18a3692f48d176dbc"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\sd_writer.cpp",
+      "sha256": "0364d312fefa6272f79cc94ee3c582af19e626ca7cf0eb0b1caa5479f3d9b0b8"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\sd_writer.h",
+      "sha256": "46762b9820638b0832fca6ee6adc1664aa7830ff05ea82ab3781a7dd59181391"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\sources.cpp",
+      "sha256": "a56e8bc2a6a43b7159528b83e3ac5016863bf103dc98598b804718af02b0b025"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\sources.h",
+      "sha256": "b1e2c44d7a520dac84796872e8b9305ffe80e0c31f9021217b50eef2f76019bf"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\synth.cpp",
+      "sha256": "c2eae3e0d6fc7c2446d49e2cc592a86950f886210252f29cce81c61b8f18a0b4"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\synth.h",
+      "sha256": "5fc4cb69260b880c578cedd78c214ba777bf935565814b5ddfd0df68792af6bf"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\usb_link.cpp",
+      "sha256": "15f0da46b78db67287e27c279e2b0e85129747d16affb23c27349e486246f28d"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\usb_link.h",
+      "sha256": "e58c7669e70c9ddd391d18a74a4eb916c21e9bd3bd61cce2c0883a243e62c1cc"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\usb_protocol.h",
+      "sha256": "9971170ff27be2d63028ff82ebd809845c760ad752dc89a10af951b61711928a"
+    },
+    {
+      "path": "firmware\\orbital_daq_logger\\util.h",
+      "sha256": "69bd4273b4fdb38f4320ba1b683ef2b24c3744b7bb3425fa49e72add33e2ecaf"
+    }
+  ],
+  "builds": [
+    {
+      "variant": "default",
+      "defines": [],
+      "wextra": false,
+      "returncode": 0,
+      "seconds": 20.1,
+      "build_path": ".tools\\arduino\\build\\orbital_daq_logger-default",
+      "compile_log": ".tools\\arduino\\artifacts\\orbital_daq_logger-default\\compile-output.txt",
+      "warnings_own_files": [],
+      "warnings_core_and_libraries": 0,
+      "warnings_core_and_libraries_sample": [],
+      "command": [
+        ".tools\\arduino\\cli\\arduino-cli.exe",
+        "--config-file",
+        ".tools\\arduino\\arduino-cli.yaml",
+        "compile",
+        "--fqbn",
+        "teensy:avr:teensy41:usb=serial,speed=600,opt=o2std,keys=en-us",
+        "--build-path",
+        ".tools\\arduino\\build\\orbital_daq_logger-default",
+        "--output-dir",
+        ".tools\\arduino\\artifacts\\orbital_daq_logger-default",
+        "--clean",
+        "--build-property",
+        "recipe.hooks.postbuild.1.pattern=",
+        "--build-property",
+        "build.flags.defs=-D__IMXRT1062__ -DTEENSYDUINO=160",
+        "firmware\\orbital_daq_logger"
+      ],
+      "memory": {
+        "sections": {
+          ".text.headers": 5120,
+          ".text.code": 2972,
+          ".text.progmem": 50712,
+          ".text.itcm": 135728,
+          ".fini": 4,
+          ".ARM.exidx": 8,
+          ".data": 22208,
+          ".bss": 16256,
+          ".bss.dma": 321312,
+          ".bss.extram": 0,
+          ".text.csf": 3404,
+          ".debug_info": 1434041,
+          ".debug_abbrev": 115006,
+          ".debug_line": 384667,
+          ".debug_frame": 30632,
+          ".debug_str": 121899,
+          ".ARM.attributes": 46,
+          ".comment": 69,
+          ".debug_loclists": 288564,
+          ".debug_aranges": 8232,
+          ".debug_rnglists": 62813,
+          ".debug_line_str": 667
+        },
+        "flash_bytes": 220152,
+        "flash_percent": 2.71,
+        "ram1_itcm_code_bytes": 135736,
+        "ram1_itcm_reserved_bytes": 163840,
+        "ram1_dtcm_variables_bytes": 38464,
+        "ram1_free_for_stack_bytes": 321984,
+        "ram2_dmamem_bytes": 321312,
+        "ram2_free_for_heap_bytes": 202976,
+        "method": "arm-none-eabi-size -A on the ELF; RAM1 = ITCM (rounded to 32 kB banks) + DTCM (.data + .bss), RAM2 = .bss.dma (DMAMEM), flash = load images of code, ITCM code and initialised data"
+      },
+      "teensy_size_report": [
+        "FLASH: code:138708, data:72920, headers:8524   free for files:7906312",
+        "RAM1: variables:38464, code:135736, padding:28104   free for local variables:321984",
+        "RAM2: variables:321312  free for malloc/new:202976"
+      ],
+      "artifacts": [
+        {
+          "path": ".tools\\arduino\\artifacts\\orbital_daq_logger-default\\orbital_daq_logger.ino.elf",
+          "bytes": 2779136,
+          "sha256": "bd309c0c5f93f748612413ff3769655eed1c285c61812c849cf45007f74b16ba"
+        },
+        {
+          "path": ".tools\\arduino\\artifacts\\orbital_daq_logger-default\\orbital_daq_logger.ino.hex",
+          "bytes": 619346,
+          "sha256": "30914c47a1a72a576efb88a71901a8d62fedc267ce4b0285ea4f953d8dc45bd6"
+        }
+      ],
+      "libraries": []
+    },
+    {
+      "variant": "default",
+      "defines": [],
+      "wextra": true,
+      "returncode": 0,
+      "seconds": 21.6,
+      "build_path": ".tools\\arduino\\build\\orbital_daq_logger-default-wextra",
+      "compile_log": ".tools\\arduino\\build\\orbital_daq_logger-default-wextra\\compile-output.txt",
+      "warnings_own_files": [],
+      "warnings_core_and_libraries": 52,
+      "warnings_core_and_libraries_sample": [
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/libraries/Wire/WireIMXRT.h",
+          "line": 205,
+          "message": "unused parameter 'val' [-Wunused-parameter]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/libraries/SdFat/src/ExFatLib/ExFatPartition.cpp",
+          "line": 327,
+          "message": "unused parameter 'numSectors' [-Wunused-parameter]"
+        }
+      ],
+      "command": [
+        ".tools\\arduino\\cli\\arduino-cli.exe",
+        "--config-file",
+        ".tools\\arduino\\arduino-cli.yaml",
+        "compile",
+        "--fqbn",
+        "teensy:avr:teensy41:usb=serial,speed=600,opt=o2std,keys=en-us",
+        "--build-path",
+        ".tools\\arduino\\build\\orbital_daq_logger-default-wextra",
+        "--clean",
+        "--build-property",
+        "recipe.hooks.postbuild.1.pattern=",
+        "--build-property",
+        "build.flags.defs=-D__IMXRT1062__ -DTEENSYDUINO=160",
+        "--build-property",
+        "build.flags.common=-g -Wall -ffunction-sections -fdata-sections -nostdlib -Wextra",
+        "firmware\\orbital_daq_logger"
+      ],
+      "memory": {
+        "sections": {
+          ".text.headers": 5120,
+          ".text.code": 2972,
+          ".text.progmem": 50712,
+          ".text.itcm": 135728,
+          ".fini": 4,
+          ".ARM.exidx": 8,
+          ".data": 22208,
+          ".bss": 16256,
+          ".bss.dma": 321312,
+          ".bss.extram": 0,
+          ".text.csf": 3404,
+          ".debug_info": 1434041,
+          ".debug_abbrev": 115006,
+          ".debug_line": 384772,
+          ".debug_frame": 30632,
+          ".debug_str": 122004,
+          ".ARM.attributes": 46,
+          ".comment": 69,
+          ".debug_loclists": 288564,
+          ".debug_aranges": 8232,
+          ".debug_rnglists": 62813,
+          ".debug_line_str": 667
+        },
+        "flash_bytes": 220152,
+        "flash_percent": 2.71,
+        "ram1_itcm_code_bytes": 135736,
+        "ram1_itcm_reserved_bytes": 163840,
+        "ram1_dtcm_variables_bytes": 38464,
+        "ram1_free_for_stack_bytes": 321984,
+        "ram2_dmamem_bytes": 321312,
+        "ram2_free_for_heap_bytes": 202976,
+        "method": "arm-none-eabi-size -A on the ELF; RAM1 = ITCM (rounded to 32 kB banks) + DTCM (.data + .bss), RAM2 = .bss.dma (DMAMEM), flash = load images of code, ITCM code and initialised data"
+      },
+      "teensy_size_report": [
+        "FLASH: code:138708, data:72920, headers:8524   free for files:7906312",
+        "RAM1: variables:38464, code:135736, padding:28104   free for local variables:321984",
+        "RAM2: variables:321312  free for malloc/new:202976"
+      ]
+    },
+    {
+      "variant": "synth",
+      "defines": [
+        "ORBITAL_SYNTH=1"
+      ],
+      "wextra": false,
+      "returncode": 0,
+      "seconds": 20.1,
+      "build_path": ".tools\\arduino\\build\\orbital_daq_logger-synth",
+      "compile_log": ".tools\\arduino\\artifacts\\orbital_daq_logger-synth\\compile-output.txt",
+      "warnings_own_files": [],
+      "warnings_core_and_libraries": 0,
+      "warnings_core_and_libraries_sample": [],
+      "command": [
+        ".tools\\arduino\\cli\\arduino-cli.exe",
+        "--config-file",
+        ".tools\\arduino\\arduino-cli.yaml",
+        "compile",
+        "--fqbn",
+        "teensy:avr:teensy41:usb=serial,speed=600,opt=o2std,keys=en-us",
+        "--build-path",
+        ".tools\\arduino\\build\\orbital_daq_logger-synth",
+        "--output-dir",
+        ".tools\\arduino\\artifacts\\orbital_daq_logger-synth",
+        "--clean",
+        "--build-property",
+        "recipe.hooks.postbuild.1.pattern=",
+        "--build-property",
+        "build.flags.defs=-D__IMXRT1062__ -DTEENSYDUINO=160 -DORBITAL_SYNTH=1",
+        "firmware\\orbital_daq_logger"
+      ],
+      "memory": {
+        "sections": {
+          ".text.headers": 5120,
+          ".text.code": 2576,
+          ".text.progmem": 50136,
+          ".text.itcm": 136432,
+          ".fini": 4,
+          ".ARM.exidx": 8,
+          ".data": 21184,
+          ".bss": 16032,
+          ".bss.dma": 321312,
+          ".bss.extram": 0,
+          ".text.csf": 3676,
+          ".debug_info": 1424496,
+          ".debug_abbrev": 114535,
+          ".debug_line": 383532,
+          ".debug_frame": 30720,
+          ".debug_str": 121588,
+          ".ARM.attributes": 46,
+          ".comment": 69,
+          ".debug_loclists": 287469,
+          ".debug_aranges": 7976,
+          ".debug_rnglists": 63668,
+          ".debug_line_str": 680
+        },
+        "flash_bytes": 219132,
+        "flash_percent": 2.7,
+        "ram1_itcm_code_bytes": 136440,
+        "ram1_itcm_reserved_bytes": 163840,
+        "ram1_dtcm_variables_bytes": 37216,
+        "ram1_free_for_stack_bytes": 323232,
+        "ram2_dmamem_bytes": 321312,
+        "ram2_free_for_heap_bytes": 202976,
+        "method": "arm-none-eabi-size -A on the ELF; RAM1 = ITCM (rounded to 32 kB banks) + DTCM (.data + .bss), RAM2 = .bss.dma (DMAMEM), flash = load images of code, ITCM code and initialised data"
+      },
+      "teensy_size_report": [
+        "FLASH: code:139016, data:71320, headers:8796   free for files:7907332",
+        "RAM1: variables:37216, code:136440, padding:27400   free for local variables:323232",
+        "RAM2: variables:321312  free for malloc/new:202976"
+      ],
+      "artifacts": [
+        {
+          "path": ".tools\\arduino\\artifacts\\orbital_daq_logger-synth\\orbital_daq_logger.ino.elf",
+          "bytes": 2761636,
+          "sha256": "981f61f2fe7950c67bd775b257a97aaedbdf1b84d55416f3db2d389eb5b029bc"
+        },
+        {
+          "path": ".tools\\arduino\\artifacts\\orbital_daq_logger-synth\\orbital_daq_logger.ino.hex",
+          "bytes": 616474,
+          "sha256": "dada5f6e9b88cb4fe64356a11e8ace485c485e3f701591055551cc6dde632591"
+        }
+      ],
+      "libraries": []
+    },
+    {
+      "variant": "synth",
+      "defines": [
+        "ORBITAL_SYNTH=1"
+      ],
+      "wextra": true,
+      "returncode": 0,
+      "seconds": 20.4,
+      "build_path": ".tools\\arduino\\build\\orbital_daq_logger-synth-wextra",
+      "compile_log": ".tools\\arduino\\build\\orbital_daq_logger-synth-wextra\\compile-output.txt",
+      "warnings_own_files": [],
+      "warnings_core_and_libraries": 52,
+      "warnings_core_and_libraries_sample": [
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/libraries/Wire/WireIMXRT.h",
+          "line": 205,
+          "message": "unused parameter 'val' [-Wunused-parameter]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/libraries/SdFat/src/FatLib/FatFormatter.cpp",
+          "line": 90,
+          "message": "unused parameter 'sector' [-Wunused-parameter]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        }
+      ],
+      "command": [
+        ".tools\\arduino\\cli\\arduino-cli.exe",
+        "--config-file",
+        ".tools\\arduino\\arduino-cli.yaml",
+        "compile",
+        "--fqbn",
+        "teensy:avr:teensy41:usb=serial,speed=600,opt=o2std,keys=en-us",
+        "--build-path",
+        ".tools\\arduino\\build\\orbital_daq_logger-synth-wextra",
+        "--clean",
+        "--build-property",
+        "recipe.hooks.postbuild.1.pattern=",
+        "--build-property",
+        "build.flags.defs=-D__IMXRT1062__ -DTEENSYDUINO=160 -DORBITAL_SYNTH=1",
+        "--build-property",
+        "build.flags.common=-g -Wall -ffunction-sections -fdata-sections -nostdlib -Wextra",
+        "firmware\\orbital_daq_logger"
+      ],
+      "memory": {
+        "sections": {
+          ".text.headers": 5120,
+          ".text.code": 2576,
+          ".text.progmem": 50136,
+          ".text.itcm": 136432,
+          ".fini": 4,
+          ".ARM.exidx": 8,
+          ".data": 21184,
+          ".bss": 16032,
+          ".bss.dma": 321312,
+          ".bss.extram": 0,
+          ".text.csf": 3676,
+          ".debug_info": 1424496,
+          ".debug_abbrev": 114535,
+          ".debug_line": 383637,
+          ".debug_frame": 30720,
+          ".debug_str": 121693,
+          ".ARM.attributes": 46,
+          ".comment": 69,
+          ".debug_loclists": 287469,
+          ".debug_aranges": 7976,
+          ".debug_rnglists": 63668,
+          ".debug_line_str": 680
+        },
+        "flash_bytes": 219132,
+        "flash_percent": 2.7,
+        "ram1_itcm_code_bytes": 136440,
+        "ram1_itcm_reserved_bytes": 163840,
+        "ram1_dtcm_variables_bytes": 37216,
+        "ram1_free_for_stack_bytes": 323232,
+        "ram2_dmamem_bytes": 321312,
+        "ram2_free_for_heap_bytes": 202976,
+        "method": "arm-none-eabi-size -A on the ELF; RAM1 = ITCM (rounded to 32 kB banks) + DTCM (.data + .bss), RAM2 = .bss.dma (DMAMEM), flash = load images of code, ITCM code and initialised data"
+      },
+      "teensy_size_report": [
+        "FLASH: code:139016, data:71320, headers:8796   free for files:7907332",
+        "RAM1: variables:37216, code:136440, padding:27400   free for local variables:323232",
+        "RAM2: variables:321312  free for malloc/new:202976"
+      ]
+    },
+    {
+      "variant": "stall_synth",
+      "defines": [
+        "ORBITAL_SYNTH=1",
+        "ORBITAL_STALL_TEST=1"
+      ],
+      "wextra": false,
+      "returncode": 0,
+      "seconds": 20.5,
+      "build_path": ".tools\\arduino\\build\\orbital_daq_logger-stall_synth",
+      "compile_log": ".tools\\arduino\\artifacts\\orbital_daq_logger-stall_synth\\compile-output.txt",
+      "warnings_own_files": [],
+      "warnings_core_and_libraries": 0,
+      "warnings_core_and_libraries_sample": [],
+      "command": [
+        ".tools\\arduino\\cli\\arduino-cli.exe",
+        "--config-file",
+        ".tools\\arduino\\arduino-cli.yaml",
+        "compile",
+        "--fqbn",
+        "teensy:avr:teensy41:usb=serial,speed=600,opt=o2std,keys=en-us",
+        "--build-path",
+        ".tools\\arduino\\build\\orbital_daq_logger-stall_synth",
+        "--output-dir",
+        ".tools\\arduino\\artifacts\\orbital_daq_logger-stall_synth",
+        "--clean",
+        "--build-property",
+        "recipe.hooks.postbuild.1.pattern=",
+        "--build-property",
+        "build.flags.defs=-D__IMXRT1062__ -DTEENSYDUINO=160 -DORBITAL_SYNTH=1 -DORBITAL_STALL_TEST=1",
+        "firmware\\orbital_daq_logger"
+      ],
+      "memory": {
+        "sections": {
+          ".text.headers": 5120,
+          ".text.code": 2576,
+          ".text.progmem": 50136,
+          ".text.itcm": 136560,
+          ".fini": 4,
+          ".ARM.exidx": 8,
+          ".data": 21184,
+          ".bss": 16032,
+          ".bss.dma": 321312,
+          ".bss.extram": 0,
+          ".text.csf": 3548,
+          ".debug_info": 1424529,
+          ".debug_abbrev": 114525,
+          ".debug_line": 383721,
+          ".debug_frame": 30720,
+          ".debug_str": 121678,
+          ".ARM.attributes": 46,
+          ".comment": 69,
+          ".debug_loclists": 287458,
+          ".debug_aranges": 7976,
+          ".debug_rnglists": 63669,
+          ".debug_line_str": 680
+        },
+        "flash_bytes": 219132,
+        "flash_percent": 2.7,
+        "ram1_itcm_code_bytes": 136568,
+        "ram1_itcm_reserved_bytes": 163840,
+        "ram1_dtcm_variables_bytes": 37216,
+        "ram1_free_for_stack_bytes": 323232,
+        "ram2_dmamem_bytes": 321312,
+        "ram2_free_for_heap_bytes": 202976,
+        "method": "arm-none-eabi-size -A on the ELF; RAM1 = ITCM (rounded to 32 kB banks) + DTCM (.data + .bss), RAM2 = .bss.dma (DMAMEM), flash = load images of code, ITCM code and initialised data"
+      },
+      "teensy_size_report": [
+        "FLASH: code:139144, data:71320, headers:8668   free for files:7907332",
+        "RAM1: variables:37216, code:136568, padding:27272   free for local variables:323232",
+        "RAM2: variables:321312  free for malloc/new:202976"
+      ],
+      "artifacts": [
+        {
+          "path": ".tools\\arduino\\artifacts\\orbital_daq_logger-stall_synth\\orbital_daq_logger.ino.elf",
+          "bytes": 2762004,
+          "sha256": "6faeae90aec489befdcb55316915b19ff38f3ea12b766984b9b335b0f166a48a"
+        },
+        {
+          "path": ".tools\\arduino\\artifacts\\orbital_daq_logger-stall_synth\\orbital_daq_logger.ino.hex",
+          "bytes": 616474,
+          "sha256": "7789f45c7141dd793ee255fbaeeb3fcd962dbde54502d711754a5abc1dfe96e2"
+        }
+      ],
+      "libraries": []
+    },
+    {
+      "variant": "stall_synth",
+      "defines": [
+        "ORBITAL_SYNTH=1",
+        "ORBITAL_STALL_TEST=1"
+      ],
+      "wextra": true,
+      "returncode": 0,
+      "seconds": 21.6,
+      "build_path": ".tools\\arduino\\build\\orbital_daq_logger-stall_synth-wextra",
+      "compile_log": ".tools\\arduino\\build\\orbital_daq_logger-stall_synth-wextra\\compile-output.txt",
+      "warnings_own_files": [],
+      "warnings_core_and_libraries": 52,
+      "warnings_core_and_libraries_sample": [
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/libraries/Wire/WireIMXRT.h",
+          "line": 205,
+          "message": "unused parameter 'val' [-Wunused-parameter]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        }
+      ],
+      "command": [
+        ".tools\\arduino\\cli\\arduino-cli.exe",
+        "--config-file",
+        ".tools\\arduino\\arduino-cli.yaml",
+        "compile",
+        "--fqbn",
+        "teensy:avr:teensy41:usb=serial,speed=600,opt=o2std,keys=en-us",
+        "--build-path",
+        ".tools\\arduino\\build\\orbital_daq_logger-stall_synth-wextra",
+        "--clean",
+        "--build-property",
+        "recipe.hooks.postbuild.1.pattern=",
+        "--build-property",
+        "build.flags.defs=-D__IMXRT1062__ -DTEENSYDUINO=160 -DORBITAL_SYNTH=1 -DORBITAL_STALL_TEST=1",
+        "--build-property",
+        "build.flags.common=-g -Wall -ffunction-sections -fdata-sections -nostdlib -Wextra",
+        "firmware\\orbital_daq_logger"
+      ],
+      "memory": {
+        "sections": {
+          ".text.headers": 5120,
+          ".text.code": 2576,
+          ".text.progmem": 50136,
+          ".text.itcm": 136560,
+          ".fini": 4,
+          ".ARM.exidx": 8,
+          ".data": 21184,
+          ".bss": 16032,
+          ".bss.dma": 321312,
+          ".bss.extram": 0,
+          ".text.csf": 3548,
+          ".debug_info": 1424529,
+          ".debug_abbrev": 114525,
+          ".debug_line": 383826,
+          ".debug_frame": 30720,
+          ".debug_str": 121783,
+          ".ARM.attributes": 46,
+          ".comment": 69,
+          ".debug_loclists": 287458,
+          ".debug_aranges": 7976,
+          ".debug_rnglists": 63669,
+          ".debug_line_str": 680
+        },
+        "flash_bytes": 219132,
+        "flash_percent": 2.7,
+        "ram1_itcm_code_bytes": 136568,
+        "ram1_itcm_reserved_bytes": 163840,
+        "ram1_dtcm_variables_bytes": 37216,
+        "ram1_free_for_stack_bytes": 323232,
+        "ram2_dmamem_bytes": 321312,
+        "ram2_free_for_heap_bytes": 202976,
+        "method": "arm-none-eabi-size -A on the ELF; RAM1 = ITCM (rounded to 32 kB banks) + DTCM (.data + .bss), RAM2 = .bss.dma (DMAMEM), flash = load images of code, ITCM code and initialised data"
+      },
+      "teensy_size_report": [
+        "FLASH: code:139144, data:71320, headers:8668   free for files:7907332",
+        "RAM1: variables:37216, code:136568, padding:27272   free for local variables:323232",
+        "RAM2: variables:321312  free for malloc/new:202976"
+      ]
+    },
+    {
+      "variant": "drill_spi",
+      "defines": [
+        "ORBITAL_DRILL_IMU_SPI=1"
+      ],
+      "wextra": false,
+      "returncode": 0,
+      "seconds": 23.5,
+      "build_path": ".tools\\arduino\\build\\orbital_daq_logger-drill_spi",
+      "compile_log": ".tools\\arduino\\artifacts\\orbital_daq_logger-drill_spi\\compile-output.txt",
+      "warnings_own_files": [],
+      "warnings_core_and_libraries": 0,
+      "warnings_core_and_libraries_sample": [],
+      "command": [
+        ".tools\\arduino\\cli\\arduino-cli.exe",
+        "--config-file",
+        ".tools\\arduino\\arduino-cli.yaml",
+        "compile",
+        "--fqbn",
+        "teensy:avr:teensy41:usb=serial,speed=600,opt=o2std,keys=en-us",
+        "--build-path",
+        ".tools\\arduino\\build\\orbital_daq_logger-drill_spi",
+        "--output-dir",
+        ".tools\\arduino\\artifacts\\orbital_daq_logger-drill_spi",
+        "--clean",
+        "--build-property",
+        "recipe.hooks.postbuild.1.pattern=",
+        "--build-property",
+        "build.flags.defs=-D__IMXRT1062__ -DTEENSYDUINO=160 -DORBITAL_DRILL_IMU_SPI=1",
+        "firmware\\orbital_daq_logger"
+      ],
+      "memory": {
+        "sections": {
+          ".text.headers": 5120,
+          ".text.code": 2972,
+          ".text.progmem": 50712,
+          ".text.itcm": 136368,
+          ".fini": 4,
+          ".ARM.exidx": 8,
+          ".data": 22208,
+          ".bss": 16256,
+          ".bss.dma": 321312,
+          ".bss.extram": 0,
+          ".text.csf": 3788,
+          ".debug_info": 1434144,
+          ".debug_abbrev": 115008,
+          ".debug_line": 384767,
+          ".debug_frame": 30632,
+          ".debug_str": 121929,
+          ".ARM.attributes": 46,
+          ".comment": 69,
+          ".debug_loclists": 288588,
+          ".debug_aranges": 8232,
+          ".debug_rnglists": 62825,
+          ".debug_line_str": 667
+        },
+        "flash_bytes": 221176,
+        "flash_percent": 2.72,
+        "ram1_itcm_code_bytes": 136376,
+        "ram1_itcm_reserved_bytes": 163840,
+        "ram1_dtcm_variables_bytes": 38464,
+        "ram1_free_for_stack_bytes": 321984,
+        "ram2_dmamem_bytes": 321312,
+        "ram2_free_for_heap_bytes": 202976,
+        "method": "arm-none-eabi-size -A on the ELF; RAM1 = ITCM (rounded to 32 kB banks) + DTCM (.data + .bss), RAM2 = .bss.dma (DMAMEM), flash = load images of code, ITCM code and initialised data"
+      },
+      "teensy_size_report": [
+        "FLASH: code:139348, data:72920, headers:8908   free for files:7905288",
+        "RAM1: variables:38464, code:136376, padding:27464   free for local variables:321984",
+        "RAM2: variables:321312  free for malloc/new:202976"
+      ],
+      "artifacts": [
+        {
+          "path": ".tools\\arduino\\artifacts\\orbital_daq_logger-drill_spi\\orbital_daq_logger.ino.elf",
+          "bytes": 2780512,
+          "sha256": "a94f695e7f15f1150fad39d010f3b83a09341886b22448d49d89e8e5c0f7e455"
+        },
+        {
+          "path": ".tools\\arduino\\artifacts\\orbital_daq_logger-drill_spi\\orbital_daq_logger.ino.hex",
+          "bytes": 622226,
+          "sha256": "4e47cecfc7bd0a582b95237cdb119035a5b663b65acdc473ae4e049ce0effe36"
+        }
+      ],
+      "libraries": []
+    },
+    {
+      "variant": "drill_spi",
+      "defines": [
+        "ORBITAL_DRILL_IMU_SPI=1"
+      ],
+      "wextra": true,
+      "returncode": 0,
+      "seconds": 20.6,
+      "build_path": ".tools\\arduino\\build\\orbital_daq_logger-drill_spi-wextra",
+      "compile_log": ".tools\\arduino\\build\\orbital_daq_logger-drill_spi-wextra\\compile-output.txt",
+      "warnings_own_files": [],
+      "warnings_core_and_libraries": 52,
+      "warnings_core_and_libraries_sample": [
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/libraries/Wire/WireIMXRT.h",
+          "line": 205,
+          "message": "unused parameter 'val' [-Wunused-parameter]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/cores/teensy4/DMAChannel.h",
+          "line": 400,
+          "message": "implicitly-declared 'constexpr DMASetting& DMASetting::operator=(const DMASetting&)' is deprecated [-Wdeprecated-copy]"
+        },
+        {
+          "file": ".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/libraries/SdFat/src/FatLib/FatFormatter.cpp",
+          "line": 90,
+          "message": "unused parameter 'sector' [-Wunused-parameter]"
+        }
+      ],
+      "command": [
+        ".tools\\arduino\\cli\\arduino-cli.exe",
+        "--config-file",
+        ".tools\\arduino\\arduino-cli.yaml",
+        "compile",
+        "--fqbn",
+        "teensy:avr:teensy41:usb=serial,speed=600,opt=o2std,keys=en-us",
+        "--build-path",
+        ".tools\\arduino\\build\\orbital_daq_logger-drill_spi-wextra",
+        "--clean",
+        "--build-property",
+        "recipe.hooks.postbuild.1.pattern=",
+        "--build-property",
+        "build.flags.defs=-D__IMXRT1062__ -DTEENSYDUINO=160 -DORBITAL_DRILL_IMU_SPI=1",
+        "--build-property",
+        "build.flags.common=-g -Wall -ffunction-sections -fdata-sections -nostdlib -Wextra",
+        "firmware\\orbital_daq_logger"
+      ],
+      "memory": {
+        "sections": {
+          ".text.headers": 5120,
+          ".text.code": 2972,
+          ".text.progmem": 50712,
+          ".text.itcm": 136368,
+          ".fini": 4,
+          ".ARM.exidx": 8,
+          ".data": 22208,
+          ".bss": 16256,
+          ".bss.dma": 321312,
+          ".bss.extram": 0,
+          ".text.csf": 3788,
+          ".debug_info": 1434144,
+          ".debug_abbrev": 115008,
+          ".debug_line": 384872,
+          ".debug_frame": 30632,
+          ".debug_str": 122034,
+          ".ARM.attributes": 46,
+          ".comment": 69,
+          ".debug_loclists": 288588,
+          ".debug_aranges": 8232,
+          ".debug_rnglists": 62825,
+          ".debug_line_str": 667
+        },
+        "flash_bytes": 221176,
+        "flash_percent": 2.72,
+        "ram1_itcm_code_bytes": 136376,
+        "ram1_itcm_reserved_bytes": 163840,
+        "ram1_dtcm_variables_bytes": 38464,
+        "ram1_free_for_stack_bytes": 321984,
+        "ram2_dmamem_bytes": 321312,
+        "ram2_free_for_heap_bytes": 202976,
+        "method": "arm-none-eabi-size -A on the ELF; RAM1 = ITCM (rounded to 32 kB banks) + DTCM (.data + .bss), RAM2 = .bss.dma (DMAMEM), flash = load images of code, ITCM code and initialised data"
+      },
+      "teensy_size_report": [
+        "FLASH: code:139348, data:72920, headers:8908   free for files:7905288",
+        "RAM1: variables:38464, code:136376, padding:27464   free for local variables:321984",
+        "RAM2: variables:321312  free for malloc/new:202976"
+      ]
+    }
+  ]
+}

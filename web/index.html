@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbital DAQ | Mission control</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/mission.css">
+<link rel="stylesheet" href="/workspace.css">
+<script src="/embed.js"></script>
+<script src="/app.js" defer></script><script src="/workspace.js" defer></script><script src="/background.js" defer></script><script src="/mission.js" defer></script>
+</head>
+<body>
+<div class="bg-stage" aria-hidden="true"><video id="bgVideo" muted loop playsinline preload="none"></video><canvas id="bgCanvas"></canvas><div class="bg-vignette"></div></div>
+<header class="topbar">
+<div class="brand"><span class="orbital-mark">◎</span> ORBITAL <strong>DAQ</strong><span class="version">LOCAL EXPERIMENT WORKSPACE</span></div>
+<div class="topstatus"><span id="liveDot" class="dot"></span><span id="linkStatus" role="status">WAITING FOR DEVICE</span>
+<div class="mode-pill" id="modeSelector" role="radiogroup" aria-label="System operating mode"><button id="modeHardware" class="mode-btn active" role="radio" aria-checked="true">HARDWARE</button><button id="modeSimulation" class="mode-btn" role="radio" aria-checked="false">SIMULATION</button></div>
+<span id="sourceBadge" class="badge">NO RUN SELECTED</span><span id="provenanceBadge" class="badge synthetic-badge" role="status" hidden>SYNTHETIC</span>
+<label for="skin" class="sr-only">Interface skin</label><select id="skin"><option value="orbital">Orbital</option><option value="space">Deep space</option><option value="nebula">Radar</option><option value="cinema">Cinema</option><option value="lab">Lab</option></select>
+<label for="effects" class="sr-only">Visual effects</label><select id="effects" title="Static is lightweight. Animation is optional and stops in hidden tabs."><option value="off">Effects off</option><option value="static" selected>Still background</option><option value="animated">Animated background</option></select>
+</div></header>
+<div id="error" class="error" role="alert" hidden></div>
+<div id="deviceAlarm" class="device-alarm" role="alert" hidden></div>
+<div class="workspace">
+<aside class="sidebar" id="navigationSidebar" aria-label="Project, connection and run library">
+<div class="project-picker"><label class="eyebrow" for="project">EXPERIMENT WORKSPACE</label><select id="project" aria-label="Experiment project"></select></div>
+<section class="connection"><div class="eyebrow">01 / DEVICE LINK</div>
+<div class="hardware-only">
+<h2>Teensy 4.1 USB Link</h2>
+<p id="hardwarePrompt">Select an identified, isolated device. Scanning does not open a port.</p>
+<div class="fieldpair port-picker"><div><label for="portSelect">Detected USB Port</label><select id="portSelect" aria-label="Detected USB Serial Ports"><option value="">Scanning ports…</option></select></div><div><label>&nbsp;</label><button id="scanPorts" class="button scan-button" title="Rescan USB serial devices">Scan</button></div></div>
+<label class="confirmation"><input id="safeOpenCheckbox" type="checkbox"><span>I identified this device and isolated motion hardware.</span></label>
+<div class="connection-actions"><button id="connectSerial" class="primary" disabled>Connect data link</button><button id="disconnectSerial" disabled>Disconnect</button></div>
+<div class="connection-actions"><button id="startSerialCapture" class="button" disabled>Start recording</button><button id="stopSerialCapture" class="button abort" hidden>Stop recording</button></div>
+</div>
+<div class="sim-only">
+<h2>Virtual Teensy 4.1</h2><p>Simulated sensor buses and feedback. No serial port or motors are accessed.</p>
+<div class="connection-actions"><button id="connectController" class="primary">Connect virtual rig</button><button id="disconnectController" disabled>Disconnect</button></div>
+</div>
+<div id="deviceIdentity" class="mono muted">No handshake yet</div>
+<a id="openBringup" class="button bringup-link cross-page" href="/bringup">Hardware bring-up checks ↗</a></section>
+<section class="live-facts hardware-only" id="liveFacts" aria-label="USB device summary"><div class="eyebrow">USB DEVICE</div><dl id="liveFactsList"><dt>Device</dt><dd>No USB device connected. Connect on the Connect tab.</dd></dl></section>
+<div class="section-heading run-library"><h2>Run library</h2><span id="runCount"></span></div><nav id="runs" class="run-library" aria-label="Recorded runs"></nav>
+<details class="environment-selector"><summary>Background / simulation condition</summary>
+<label for="condition">Display and synthetic-data context only</label><select id="condition"><option value="0.16">Moon</option><option value="0.38">Mars</option><option value="0">Microgravity / space</option><option value="1">Earth baseline</option></select>
+</details>
+<div class="simulator sim-only"><div class="section-heading"><h2>Simulation parameters</h2><span class="mini">SIM</span></div><p>Used by the virtual procedure and dry-run testing.</p>
+<div class="fieldpair"><div><label for="duration">Duration, s</label><input id="duration" type="number" value="40" min="1" max="120"></div><div><label for="simSpeed">Acquisition pace</label><select id="simSpeed"><option value="1">1× real time</option><option value="2">2× accelerated</option><option value="5">5× accelerated</option></select></div></div>
+<label for="fault">Fault scenario</label><select id="fault"><option value="none">Clean signal</option><option value="gap">Dropped packets</option><option value="malformed">Malformed packet</option><option value="stale">Stale channel</option><option value="disconnect">Transport disconnect</option></select>
+<details class="quick-acquire"><summary>Acquisition without procedure</summary><button id="start" class="primary">Quick simulated recording <span>↗</span></button><button id="stop" hidden>Stop simulation</button></details>
+</div><div class="sidebar-footer"><button id="import">Import DAQ CSV</button><input id="csvFile" type="file" accept=".csv,text/csv" hidden><p>Local files only. Nothing is uploaded to a cloud service.</p></div>
+</aside>
+<div class="splitter" id="navSplitter" role="separator" aria-label="Resize run and device sidebar" aria-orientation="vertical" tabindex="0"></div>
+<main>
+<div class="run-heading"><div><div class="eyebrow" id="projectLabel">EXPERIMENT</div><h1 id="runName">Loading local run…</h1><div class="run-meta" id="runMeta"></div></div><a id="export" class="button" href="#">Export CSV ↓</a></div>
+<div class="toolbar"><div class="mode"><span id="modeDot" class="dot"></span><strong id="mode">REPLAY</strong><span id="runStatus"></span></div><div class="compare-control"><label for="baseline">Compare</label><select id="baseline" aria-label="Baseline run"><option value="">No overlay</option></select></div><div class="window-control"><label for="window">Time window</label><select id="window"><option value="0">Full run</option><option value="5">Last 5 s</option><option value="10">Last 10 s</option></select></div></div>
+<div id="compareNote" class="context-note" hidden></div>
+<div class="workspace-tools" aria-label="Workspace controls">
+<button id="toggleNav" aria-controls="navigationSidebar" aria-expanded="true">Library / link</button><button id="toggleInspector" aria-controls="healthInspector" aria-expanded="false">Health</button>
+<details id="panelMenu" class="panel-menu"><summary>Panels</summary><div class="panel-menu-body"><strong>Instrument panels</strong><div id="panelChoices"></div><strong>Signal charts</strong><div id="plotChoices"></div><button id="restorePlots">Restore all charts</button><strong>Optional sections</strong><div id="sectionChoices"></div><label for="panelRatio">Quick IMU / camera split</label><input id="panelRatio" type="range" min="10" max="90" value="50" aria-label="Instrument panel width split"><p>Drag headers to reorder. Drag a corner in both directions. Arrow keys resize; Shift uses larger steps.</p><button id="resetLayout">Reset layout</button><button id="closePanelMenu">Done</button></div></details>
+<select id="layoutPreset" aria-label="Workspace preset"><option value="">Workspace preset</option><option value="laptop">Laptop / telemetry only</option><option value="all">All instruments</option></select>
+<button id="focusWorkspace" aria-pressed="false">Focus</button><button id="followLive">Follow current stream</button><button id="layoutLock" aria-pressed="false">Lock layout</button>
+</div><div id="workspaceNotice" class="workspace-notice" role="status"></div>
+<section class="operation-deck sim-only" id="operationPanel" hidden><div class="operation-top"><div><div class="eyebrow">VIRTUAL PROCEDURE ONLY</div><h2 id="controllerState">DISCONNECTED</h2></div><div class="operation-actions"><button id="systemCheck" disabled>1 · System / E-test</button><button id="armController" disabled>2 · Arm virtual rig</button><button id="runProcedure" disabled class="primary">3 · Start drill sequence</button><button id="abortProcedure" class="abort" disabled>Abort simulation</button></div></div><div class="procedure-stages" id="procedureStages"></div><div id="systemChecks" class="system-checks"><span>Connect the virtual rig to test identity, sensor freshness, interlocks and logging.</span></div><div id="controllerEvents" class="controller-events"></div></section>
+<div id="workspaceEmpty" class="workspace-empty" hidden><h2>No instrument panels open</h2><p>Use Panels to choose instruments, or restore them all.</p><button id="restorePanels">Restore all panels</button></div>
+<div class="mission-grid" id="missionGrid">
+<section class="instrument-panel" data-panel="imu"><header class="panel-handle" draggable="true"><h2>IMU / rig attitude</h2><div><select id="imuMode" aria-label="IMU data source"><option value="live">Current stream</option><option value="replay">Replay cursor</option></select><button id="imuZero" class="imu-zero" title="Make the current heading yaw 0 for both IMUs (roll and pitch come from gravity and need no zero)" hidden>Zero yaw</button><button class="maximize" title="Maximize panel">⛶</button></div></header><canvas id="imuCanvas" role="img" aria-label="Frame IMU and drill IMU boards drawn in their estimated orientation, with the X, Y and Z axes printed on the board"></canvas><div id="imuReadout" class="imu-readout">No orientation measurements received.</div><div class="panel-caption" id="imuProvenance">No orientation source yet.</div></section>
+<section class="instrument-panel" data-panel="video"><header class="panel-handle" draggable="true"><h2>Camera / synchronized media</h2><div><span id="mediaStatus">NO CLIP</span><button class="maximize" title="Maximize panel">⛶</button></div></header><div class="video-stage"><video id="videoPlayer" controls muted playsinline preload="metadata"></video><div id="videoEmpty">ATTACH A VIEW OF YOUR EXPERIMENT<span>Recorded clip, camera, or synthetic test pattern</span></div></div><div class="media-toolbar"><button id="attachVideo">Attach video</button><input id="videoFile" type="file" accept="video/webm,video/mp4" hidden><button id="demoVideo">Example clip</button><button id="cameraPreview">Enable camera</button><button id="cameraRecord" disabled>Record camera</button><button id="cameraStop" disabled>Stop camera</button></div><div class="media-sync"><select id="mediaSelect" aria-label="Run video attachment"><option value="">No attached video</option></select><label for="videoOffset">Video zero at run</label><input id="videoOffset" type="number" step="0.05" value="0" min="-3600" max="3600"><span>s</span><button id="saveVideoOffset">Save</button></div><div id="videoSyncStatus" class="panel-caption">Manual offset sync. Camera requires your explicit browser permission. Nothing goes to the cloud.</div></section>
+<section class="instrument-panel signals-panel" data-panel="signals"><header class="panel-handle" draggable="true"><h2>Telemetry / signal analysis</h2><div><span>Shared source-time cursor</span><button class="maximize" title="Maximize panel">⛶</button></div></header>
+<div id="metrics" class="metrics"></div>
+<div class="plot-section"><div class="section-heading"><h2>Signal workspace</h2><span>Click any time plot to inspect · independent, labeled y-scales</span></div><div id="plots" class="plots"></div></div>
+</section></div>
+<div class="playback"><button id="play" class="play" aria-label="Play or pause replay">▶ Play</button><span id="clock" class="clock">00.00 / 40.00 s</span><input id="seek" type="range" min="0" max="40" step="0.05" value="40" aria-label="Replay time"><select id="speed" aria-label="Replay speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option></select></div>
+<section class="notes" id="runEventsPanel" hidden><div class="section-heading"><h2>Run events</h2><span id="eventCount"></span></div><form id="noteForm"><input id="note" maxlength="240" placeholder="Annotate the current cursor time…" aria-label="Annotation text"><button>Add note</button></form><div id="events" class="event-list"></div></section>
+<details id="projectHelp" hidden><summary>Project notes and limitations</summary><footer id="projectNotes"></footer></details>
+</main>
+<div class="splitter" id="inspectSplitter" role="separator" aria-label="Resize health inspector" aria-orientation="vertical" tabindex="0"></div>
+<aside class="inspector" id="healthInspector" aria-label="Live device health and replay integrity"><div class="live-health"><div class="eyebrow">CONTINUOUS DEVICE HEALTH</div><div id="liveHealth" class="health-badge">CONTROLLER DISCONNECTED</div><p class="muted">Device freshness remains independent of replay and hidden panels.</p><div id="liveDevices" class="live-devices"></div><div id="linkCounters" class="link-counters" aria-label="Serial link integrity counters"></div><div class="fault-tools sim-only"><select id="faultDevice" aria-label="Virtual sensor for fault injection"></select><select id="deviceFault" aria-label="Virtual device fault mode"><option value="none">Clear fault</option><option value="stale">Freeze updates</option><option value="fault">Sensor fault</option></select><button id="applyDeviceFault">Apply virtual fault</button></div></div><details class="cursor-inspector"><summary>Selected run / cursor integrity</summary><div id="healthBadge" class="health-badge">Checking data…</div><p class="muted">These checks describe the selected replay cursor, not the live rig.</p><div id="alerts"></div><div class="section-heading"><h2>Channel inspector</h2><span id="channelCount"></span></div><div id="channels"></div><div class="recording"><div class="eyebrow">RUN RECORD</div><dl id="record"></dl></div></details><p class="boundary hardware-only">Read-only host. Physical wiring, calibration and controller safety have not been verified. Recording does not start or stop a motor.</p><p class="boundary sim-only">Virtual procedure and dry-run mode. Physical actuators are not commanded.</p></aside>
+</div>
+</body></html>

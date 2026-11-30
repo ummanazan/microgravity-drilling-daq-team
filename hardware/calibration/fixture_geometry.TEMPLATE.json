@@ -1,0 +1,23 @@
+{
+  "schema": "orbital-daq-fixture-geometry",
+  "schema_version": 1,
+  "status": "TEMPLATE",
+  "template_note": "TEMPLATE: values stay null until measured on the real fixture. Copy this file, fill in measured values, set status MEASURED, id and date. drilling_force is refused while any required value is null.",
+  "id": "TEMPLATE-fixture-geometry",
+  "date": null,
+  "operator_note": "",
+  "supported_mass_kg": null,
+  "frame_imu_axis": null,
+  "frame_imu_sign": null,
+  "axial_calibration_zero": null,
+  "lever_arm_m": null,
+  "g0_m_s2": 9.80665,
+  "field_notes": {
+    "supported_mass_kg": "mass carried by the axial load cell on its live side (sled, motor, chuck, bit, live half of the cell and fittings), weighed in kg; needed for drilling_force",
+    "frame_imu_axis": "frame IMU axis parallel to the drill feed axis: \"x\", \"y\" or \"z\"; needed for drilling_force",
+    "frame_imu_sign": "1 or -1 so that sign * a[axis] is the acceleration that loads the cell in the positive (calibrated) direction; at rest in 1 g with the spindle off, drilling_force must read about 0; needed for drilling_force",
+    "axial_calibration_zero": "\"unloaded\" confirms the axial calibration zero was taken with nothing on the cell (the inertial term includes the supported weight); needed for drilling_force",
+    "lever_arm_m": "torque calibration arm from the spindle axis to the hanging point, m; needed only when torque loads are given as masses or forces",
+    "g0_m_s2": "local gravity in m/s^2; 9.80665 is standard gravity, replace with the local value if known"
+  }
+}

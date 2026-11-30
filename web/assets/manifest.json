@@ -1,0 +1,14 @@
+{
+  "textures": [
+    "earth.jpg",
+    "mars.jpg",
+    "moon.jpg",
+    "space.jpg"
+  ],
+  "videos": [
+    "earth.webm",
+    "mars.webm",
+    "moon.webm",
+    "space.webm"
+  ]
+}

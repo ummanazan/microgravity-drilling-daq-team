@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbital DAQ</title>
+<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/shell.css">
+<script src="/background.js" defer></script><script src="/shell.js" defer></script>
+</head>
+<!-- The app shell: one top bar with four tabs. Each tab shows an existing page in an <iframe>
+     (see shell.js). The space background below belongs to the shell; the pages are transparent. -->
+<body data-skin="orbital" data-effects="static">
+<div class="bg-stage" aria-hidden="true"><video id="bgVideo" muted loop playsinline preload="none"></video><canvas id="bgCanvas"></canvas><div class="bg-vignette"></div></div>
+<header class="shell-bar">
+  <div class="brand"><span class="orbital-mark" aria-hidden="true">◎</span> ORBITAL <strong>DAQ</strong></div>
+  <nav class="tabs" role="tablist" aria-label="App sections">
+    <a class="tab" role="tab" id="tab-connect" href="#connect" data-tab="connect" aria-selected="false">Connect</a>
+    <a class="tab" role="tab" id="tab-checks" href="#checks" data-tab="checks" aria-selected="false">Checks</a>
+    <a class="tab" role="tab" id="tab-live" href="#live" data-tab="live" aria-selected="false">Live</a>
+    <a class="tab" role="tab" id="tab-review" href="#review" data-tab="review" aria-selected="false">Review</a>
+  </nav>
+  <div class="shell-status">
+    <span id="liveDot" class="dot" aria-hidden="true"></span><span id="linkStatus" role="status">CHECKING LINK</span>
+    <span id="provenanceBadge" class="synthetic-badge" role="status" hidden>SYNTHETIC</span>
+    <details id="settingsMenu" class="settings">
+      <summary>Settings</summary>
+      <div class="settings-body">
+        <label for="skin">Visual skin</label>
+        <select id="skin"><option value="orbital">Orbital</option><option value="space">Deep space</option><option value="nebula">Radar</option><option value="cinema">Cinema</option><option value="lab">Lab (light)</option></select>
+        <label for="effects">Background</label>
+        <select id="effects" title="Still is lightweight. Animation is optional and stops while the window is hidden."><option value="off">Effects off</option><option value="static" selected>Still background</option><option value="animated">Animated background</option></select>
+        <p id="appInfo" class="settings-note"></p>
+        <p id="dataDirNote" class="settings-note"></p>
+        <button id="openDataFolder" type="button" title="Show the folder with your recorded runs in Windows Explorer" hidden>Open data folder</button>
+        <button id="changeDataFolder" type="button" title="Pick another folder for new recordings. Existing runs stay where they are." hidden>Change data folder</button>
+        <p id="usbInfo" class="settings-note"></p>
+      </div>
+    </details>
+  </div>
+</header>
+<div id="shellNotice" class="shell-notice" role="alert" hidden></div>
+<main id="frames" class="frames"></main>
+</body>
+</html>

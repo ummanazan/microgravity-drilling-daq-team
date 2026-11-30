@@ -1,0 +1,54 @@
+{
+  "id":"teensy41-microgravity-provisional",
+  "status":"PROVISIONAL_NOT_PHYSICALLY_VERIFIED",
+  "ready_for_wiring":false,
+  "updated":"2026-11-22 (delivered parts, no-solder status-polling build; mirrors firmware/orbital_daq_logger/pins.h)",
+  "board":{"model":"Teensy 4.1","logic_voltage_v":3.3,"five_volt_tolerant":false,"installed_board_verified":true},
+  "firmware":{"sketch":"firmware/orbital_daq_logger","pin_source":"firmware/orbital_daq_logger/pins.h","flashed":"SYNTH build only (Stage A passed 2026-11-22); the real-sensor polling build has not been flashed","compile_receipt":"docs/firmware-logger-build.json","sampling":"status polling, no data-ready wires (team rule, 2026-11-22)"},
+  "buses":{
+    "Wire":{"sda":18,"scl":19},
+    "Wire1":{"sda":17,"scl":16},
+    "Wire2":{"sda":25,"scl":24}
+  },
+  "bus_settings":{"Wire":{"clock_hz":400000,"peripheral":"LPI2C1","devices":"frame IMU 0x6A, ACS37800 0x60"},"Wire1":{"clock_hz":400000,"peripheral":"LPI2C3","devices":"drill IMU 0x6A, axial NAU7802 0x2A"},"Wire2":{"clock_hz":400000,"peripheral":"LPI2C4","devices":"torque NAU7802 0x2A"}},
+  "spi":{"SPI0":{"mosi":11,"miso":12,"sck":13,"cs":10,"clock_hz":4000000,"mode":3,"peripheral":"LPSPI4","use":"ORBITAL_DRILL_IMU_SPI build only, after soldering"}},
+  "pins":{
+    "drill_imu_cs":10,
+    "rpm_pulse":22,
+    "hall":2,
+    "mark_button":3,
+    "stop_button":4,
+    "sync_led":5,
+    "status_led":6
+  },
+  "pin_notes":{
+    "drill_imu_cs":"output, idle high, ORBITAL_DRILL_IMU_SPI build only; untouched in the default I2C build",
+    "rpm_pulse":"input with pull-up only, 3.3 V max, FlexPWM4_0_A capture via FreqMeasureMulti",
+    "hall":"input with pull-up, falling edge, 1 ms lockout",
+    "mark_button":"input with pull-up, button to GND, 20 ms debounce",
+    "stop_button":"input with pull-up, button to GND, 20 ms debounce, hold 2 s for clean close",
+    "sync_led":"output, camera sync code every 10 s, each edge logged; pin 13 avoided because it is SCK",
+    "status_led":"output, heartbeat, SD fault, golden-vector fail and closed patterns"
+  },
+  "sensors":[
+    {"id":"frame_imu","name":"Frame ISM330DHCX (Adafruit 4502)","bus":"Wire","address":"0x6A","alternate_address":"0x6B","rate_hz":416,"poll_hz":1000,"settings":"+-4 g, +-500 dps, BDU; STATUS_REG XLDA polled every 1 ms","interface_verified":false,"note":"STEMMA QT cable only (3.3 V, GND, SDA, SCL); INT1/INT2 are bare holes and stay unconnected. Firmware probes 0x6A then 0x6B."},
+    {"id":"drill_imu","name":"Drill ISM330DHCX (Adafruit 4502)","bus":"Wire1","address":"0x6A","alternate_address":"0x6B","rate_hz":833,"poll_hz":2000,"settings":"+-16 g, +-500 dps, BDU; STATUS_REG XLDA polled every 0.5 ms","after_soldering":{"build_flag":"ORBITAL_DRILL_IMU_SPI=1","bus":"SPI0","cs_pin":10,"rate_hz":1666,"poll_hz":5000},"interface_verified":false,"note":"Separate bus from the frame IMU because both answer at 0x6A and changing the address needs solder. Fallback if two IMUs misbehave: frame IMU only (team rule, 2026-11-22)."},
+    {"id":"axial","name":"Axial cell / NAU7802 (Adafruit 4538)","bus":"Wire1","address":"0x2A","rate_hz":320,"poll_hz":714,"settings":"gain 128, internal LDO 3.0 V, internal offset calibration at boot; PU_CTRL CR polled every 1.4 ms","interface_verified":false,"note":"DRDY is a bare hole and stays unconnected. Shares Wire1 with the drill IMU. Cell bridge goes to its ADC, not directly to MCU digital pins. Installed load-cell range/calibration unresolved."},
+    {"id":"torque","name":"Reaction cell / NAU7802 (Adafruit 4538)","bus":"Wire2","address":"0x2A","rate_hz":320,"poll_hz":714,"settings":"gain 128, internal LDO 3.0 V, internal offset calibration at boot; PU_CTRL CR polled every 1.4 ms","interface_verified":false,"note":"Same fixed ADC address as the axial ADC, so it has its own bus. Torque calibration also requires verified lever geometry."},
+    {"id":"power","name":"ACS37800 power meter (SparkFun Qwiic)","bus":"Wire","address":"probe 0x60..0x6F (0x6A and 0x6B skipped); board default 0x60","rate_hz":50,"settings":"read only: registers 0x20 and 0x21 logged raw at 50 Hz; EEPROM 0x0B..0x0F read back; nothing written","interface_verified":false,"note":"Qwiic cable on the Wire chain with the frame IMU. Nothing on the high-current terminals at bench stages. Scale factors depend on the fitted divider and current range."},
+    {"id":"rpm","name":"Motor driver pulse output","bus":"GPIO","pin":22,"rate_hz":null,"settings":"input with pull-up only; period captured in F_BUS ticks (150 MHz at 600 MHz CPU)","interface_verified":false,"note":"Verify output type, voltage (3.3 V maximum at the pin), pull-up and pulses per revolution before connecting."},
+    {"id":"hall","name":"Hall sensor (spindle revolution cross-check)","bus":"GPIO","pin":2,"rate_hz":null,"settings":"falling edge, pull-up","interface_verified":false,"note":"Verify sensor output type and supply; 3.3 V maximum at the pin."}
+  ],
+  "unassigned_inputs":["Limit/E-stop/driver feedback: verify wiring, polarity, protection and controller safety ownership"],
+  "motor_outputs":[],
+  "blockers":["Cable ends, which IMU is which and the I2C addresses are not yet verified on the bench (docs/WIRING_BENCH.md checklist)","Qwiic/STEMMA QT colour code (black GND, red 3.3 V, blue SDA, yellow SCL) not yet checked on the delivered cables","Installed load-cell range and calibration not verified","Real-sensor polling build compiled only; never flashed or run on hardware","RPM pulses per revolution unknown"],
+  "safety_notes":["This is a planning/bench review profile, not a fabrication-ready or flight-approved wiring diagram.","3.3 V only: every breakout is powered from a Teensy 3.3V pin; never 5 V on a sensor or a Teensy pin.","Isolate motor power for initial communications work. The host acquisition adapter never sends motor/arm/flash payloads and the logger firmware reads no host bytes.","Confirm module supply current and existing bus pull-ups against each board's schematic before adding boards to a chain.","Do not use the power-sensing profile for mains or high-energy circuit wiring. That requires the exact module schematic, protection and qualified review.","Firmware reports missing devices as ABSENT and logs no records for them; the other sensors keep logging. ADC counts are never converted to N or N m on the Teensy; calibration is applied on the host."],
+  "sources":[
+    {"id":"pjrc-pinout","url":"https://www.pjrc.com/teensy/td_libs_Wire.html","supports":"Default SDA/SCL pins for Wire, Wire1 and Wire2 on Teensy 4.1"},
+    {"id":"pjrc-levels","url":"https://www.pjrc.com/store/teensy41.html","supports":"3.3 V I/O; digital and analog inputs are not 5 V tolerant"},
+    {"id":"teensy-core-1.62.0","url":".tools/arduino/data/packages/teensy/hardware/avr/1.62.0/libraries","supports":"Wire pin tables (WireIMXRT.cpp: LPI2C1 18/19, LPI2C3 17/16, LPI2C4 25/24) and FreqMeasureMulti capture pins and tick rate as installed"},
+    {"id":"st-ism330dhcx","url":"https://www.st.com/resource/en/datasheet/ism330dhcx.pdf","supports":"DS13012 Rev 7: register map, WHO_AM_I 0x6B, I2C address 0x6A/0x6B, ODR and full-scale codes, sensitivities, turn-on time (read from a SparkFun-hosted copy of Rev 7)"},
+    {"id":"nuvoton-nau7802","url":"https://cdn.sparkfun.com/assets/e/c/8/7/6/NAU7802_Data_Sheet_V1.7.pdf","supports":"NAU7802 Rev 1.7: PU_CTRL CR bit 5, ADCO 0x12..0x14, CTRL1/CTRL2 codes; fixed address 0x2A"},
+    {"id":"allegro-acs37800","url":"https://www.allegromicro.com/-/media/files/datasheets/acs37800-datasheet.ashx","supports":"Different 3.3 V/5 V and I2C/SPI variants and configurable address behavior"}
+  ]
+}

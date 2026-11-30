@@ -1,0 +1,168 @@
+/* Laptop-first workspace. Layout rules live here, after legacy skin styles. */
+:root { --nav-space:232px; --nav-gutter:7px; --health-space:0px; --health-gutter:0px; }
+body { overflow-x:clip; }
+.topbar { min-height:58px; height:auto; padding:10px 14px; gap:12px; flex-wrap:wrap; }
+.brand { flex-shrink:0; font-size:14px; }
+.version { display:none; }
+.topstatus { gap:8px; min-width:0; flex-wrap:wrap; justify-content:flex-end; }
+.topstatus #linkStatus { display:inline; font-size:10px; max-width:230px; overflow-wrap:anywhere; }
+.topstatus select, .topstatus button { min-height:30px; font-size:11px; }
+.topstatus .badge { font-size:10px; margin:0; padding:4px 7px; }
+.workspace { display:grid; grid-template-columns:var(--nav-space) var(--nav-gutter) minmax(0,1fr) var(--health-gutter) var(--health-space); min-height:calc(100dvh - 58px); align-items:start; }
+.workspace > .sidebar { grid-column:1; grid-row:1; display:flex; min-width:0; min-height:0; gap:10px; padding:14px 12px; position:sticky; top:65px; max-height:calc(100dvh - 70px); overflow:auto; scrollbar-width:thin; }
+.workspace > main { grid-column:3; grid-row:1; min-width:0; padding:14px 16px 65px; }
+.workspace > .inspector { grid-column:5; grid-row:1; display:block; min-width:0; padding:14px 12px; top:65px; max-height:calc(100dvh - 70px); overflow:auto; }
+.splitter { min-height:calc(100dvh - 65px); }
+.run-heading { margin-bottom:8px; gap:10px; }
+h1 { font-size:20px; overflow-wrap:anywhere; }
+.run-meta { font-size:10px; overflow-wrap:anywhere; }
+.toolbar { padding-bottom:9px; gap:10px; }
+.toolbar label, .toolbar select { font-size:11px; }
+.toolbar .mode { font-size:11px; }
+.workspace-tools { margin:10px 0; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.workspace-tools button, .workspace-tools select, .panel-menu > summary { min-height:32px; font-size:11px; padding:5px 9px; }
+.workspace-tools button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
+.panel-menu { position:relative; z-index:12; }
+.panel-menu > summary { cursor:pointer; border:1px solid var(--line); border-radius:5px; background:var(--raised); }
+.panel-menu-body { position:absolute; top:calc(100% + 5px); left:0; width:290px; max-width:calc(100vw - 30px); max-height:min(70dvh,530px); overflow:auto; padding:14px; border:1px solid var(--line); border-radius:6px; background:var(--bg); box-shadow:0 10px 26px #0008; }
+.panel-menu-body strong { display:block; font-size:12px; margin:5px 0 8px; }
+.panel-menu-body label { display:flex; align-items:center; gap:9px; margin:7px 0; font-size:12px; }
+.panel-menu-body input[type=checkbox] { width:16px; min-height:16px; margin:0; accent-color:var(--accent); }
+.panel-menu-body input[type=range] { width:100%; }
+.panel-menu-body p { font-size:11px; color:var(--muted); margin:10px 0; }
+.workspace-notice { font-size:12px; color:var(--warn); }
+.workspace-notice:empty { display:none; }
+.workspace-empty { border:1px dashed var(--line); padding:30px; margin:15px 0; border-radius:6px; }
+.workspace-empty p { margin:8px 0 15px; color:var(--muted); }
+.mission-grid { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start; min-width:0; }
+.instrument-panel { position:relative; display:flex; flex-direction:column; flex:0 0 auto; width:calc((100% - 12px)/2); max-width:100%; min-width:min(240px,100%); height:330px; min-height:160px; max-height:2400px; overflow:hidden; resize:none; container-type:inline-size; }
+.instrument-panel.signals-panel { width:100%; height:clamp(320px,calc(100dvh - 255px),620px); min-height:160px; grid-column:auto; }
+.panel-handle { flex:0 0 auto; position:relative; top:auto; padding:6px 8px; gap:6px; min-height:38px; touch-action:pan-y; }
+.panel-handle h2 { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; }
+.panel-handle > div { display:flex; flex:0 0 auto; align-items:center; gap:2px; }
+.panel-handle select { max-width:95px; min-height:27px; font-size:10px; }
+.panel-handle button { font:16px/1 Consolas,monospace; min-height:27px; min-width:25px; padding:2px 4px; border-color:transparent; background:transparent; }
+.panel-handle button:hover { background:var(--raised); color:var(--accent); }
+.panel-handle button[data-panel-action=close]:hover { color:var(--danger); }
+.panel-handle span { font-size:9px; }
+.panel-body { flex:1 1 auto; min-height:0; min-width:0; overflow:auto; scrollbar-width:thin; display:flex; flex-direction:column; }
+.signals-panel .panel-body { display:block; }
+.panel-resize { position:absolute; bottom:0; right:0; z-index:4; width:25px; height:25px; min-height:25px; padding:0; line-height:1; border:0; border-radius:6px 0 0 0; background:var(--raised); color:var(--accent); cursor:nwse-resize; touch-action:none; }
+.panel-resize:disabled { cursor:default; opacity:.25; }
+.instrument-panel.minimized { min-height:0; height:40px!important; }
+.instrument-panel.minimized .panel-body, .instrument-panel.minimized .panel-resize { display:none; }
+.instrument-panel.maximized { position:fixed; inset:75px 14px 14px; z-index:40; width:auto!important; max-width:none; height:auto!important; max-height:none; }
+.instrument-panel.maximized #imuCanvas, .instrument-panel.maximized .video-stage { height:auto; }
+.resizing-panel { user-select:none; cursor:nwse-resize; }
+.resizing-panel * { cursor:nwse-resize!important; }
+#imuCanvas { display:block; width:100%; height:auto; flex:1 0 105px; min-height:105px; }
+.imu-readout { flex:0 0 auto; font-size:11px; padding:6px 10px; }
+.panel-caption { flex:0 0 auto; font-size:10px; padding:5px 10px 12px; }
+.video-stage { height:auto; flex:1 0 110px; min-height:100px; }
+#videoEmpty { font-size:10px; letter-spacing:.3px; padding:10px; text-align:center; }
+#videoEmpty span { font-size:10px; }
+.media-toolbar, .media-sync { flex:0 0 auto; }
+.media-toolbar button, .media-sync button { min-height:29px; font-size:10px; }
+.media-sync select { max-width:100%; font-size:10px; }
+.signals-panel .metrics { gap:10px; padding:8px 10px; grid-template-columns:repeat(auto-fit,minmax(105px,1fr)); }
+.metric .value { font-size:21px; }
+.metric .label, .metric .kind { font-size:10px; }
+/* Long tile captions ("RAW COUNTS (SYNTHETIC) / SCALED, NOMINAL, UNCALIBRATED") wrap inside their own
+   tile instead of running into the next one; the full text is also in the tooltip (app.js). */
+.metric { min-width:0; }
+.metric .kind { white-space:normal; overflow-wrap:anywhere; line-height:1.35; }
+.signals-panel .plot-section { padding:0 10px 22px; }
+.plots { grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr)); gap:10px; }
+.plot { padding:8px; }
+.plot-head { gap:8px; min-width:0; font-size:11px; flex-wrap:wrap; }
+.plot canvas, .signals-panel .plot canvas, .signals-panel.maximized .plot canvas { height:180px; }
+.legend { font-size:10px; min-height:24px; }
+.legend span { white-space:normal; overflow-wrap:anywhere; }
+.playback { position:sticky; bottom:0; margin-top:10px; gap:9px; padding:8px 10px; background:var(--panel); }
+.playback button { min-width:72px; }
+.operation-deck { margin:10px 0; padding:12px; }
+.operation-top { flex-wrap:wrap; }
+.operation-actions { justify-content:flex-start; }
+.operation-actions button { font-size:11px; }
+.sidebar .connection { margin:0; padding:10px 0; }
+.sidebar > * { flex-shrink:0; }
+.sidebar #runs { flex:0 0 auto; min-height:75px; max-height:200px; overflow:auto; display:flex; }
+.sidebar .connection p { font-size:11px; line-height:1.5; margin:7px 0; }
+.sidebar .connection h2 { font-size:14px; }
+.sidebar .fieldpair { grid-template-columns:minmax(0,1fr) auto; }
+.sidebar .fieldpair label { font-size:11px; }
+.sidebar #portSelect { width:100%; font-size:11px; }
+.sidebar .confirmation { display:flex; align-items:flex-start; gap:7px; font-size:11px; color:var(--muted); }
+.sidebar .confirmation input { width:15px; min-height:15px; margin:3px 0 0; flex:0 0 auto; }
+.sidebar .connection-actions { gap:6px; margin:8px 0; flex-direction:column; }
+.sidebar .connection-actions button { min-height:32px; width:100%; font-size:11px; }
+.sidebar-footer { margin-top:8px; padding-top:10px; }
+.sidebar-footer p { font-size:10px; }
+.live-devices { display:block; }
+.device > label { font-size:11px; }
+.device small, .device b { font-size:10px; }
+.sidebar .sidebar-close, .inspector .sidebar-close { width:100%; font-size:11px; margin-bottom:8px; }
+#projectHelp { margin-top:15px; color:var(--muted); font-size:12px; }
+#projectHelp summary { cursor:pointer; }
+main footer { font-size:11px; }
+body:not([data-effects=animated]) .topbar, body:not([data-effects=animated]) .sidebar,
+body:not([data-effects=animated]) .inspector, body:not([data-effects=animated]) .instrument-panel,
+body:not([data-effects=animated]) .operation-deck, body:not([data-effects=animated]) .playback { backdrop-filter:none; }
+body:not([data-effects=animated]) *, body:not([data-effects=animated]) *::before,
+body:not([data-effects=animated]) *::after { animation:none!important; transition:none!important; }
+/* Background effects (off / still / animated) are styled in theme.css. */
+body:not([data-effects=animated]) .instrument-panel:hover, body:not([data-effects=animated]) .operation-deck:hover,
+body:not([data-effects=animated]) .plot:hover, body:not([data-effects=animated]) button:hover { box-shadow:none; }
+.plots { display:flex; flex-wrap:wrap; align-items:flex-start; }
+.plots .plot { position:relative; display:flex; flex-direction:column; flex:0 0 auto; width:calc((100% - 10px)/2); max-width:100%; min-width:min(240px,100%); height:280px; min-height:180px; overflow:hidden; resize:none; padding-bottom:20px; }
+.plots .plot canvas, .signals-panel .plots .plot canvas, .signals-panel.maximized .plots .plot canvas { height:0; min-height:90px; flex:1 1 auto; }
+.plot-head { flex-shrink:0; gap:5px; }
+.plot-head strong { flex:1; }
+.plot-head .plot-close { min-height:22px; min-width:22px; padding:0; font-size:17px; }
+.plot .legend { flex:0 0 auto; }
+.plot-resize { position:absolute; bottom:0; right:0; min-height:22px; width:22px; padding:0; border:0; background:var(--raised); color:var(--accent); cursor:nwse-resize; touch-action:none; }
+.plots-empty { padding:15px; font-size:12px; color:var(--muted); }
+.environment-selector summary { cursor:pointer; font-size:11px; }
+@container (max-width:620px) { .plots .plot {width:100%;} }
+@container (max-width:440px) {
+  .panel-handle span { display:none; }
+  .panel-handle button[data-panel-action=earlier], .panel-handle button[data-panel-action=later] { min-width:22px; }
+  .panel-handle h2 { font-size:11px; }
+}
+@media (max-width:1000px) {
+  .topbar { position:sticky; }
+  .topstatus { gap:6px; }
+  .workspace { grid-template-columns:0 0 minmax(0,1fr) 0 0; }
+  .workspace > .sidebar, .workspace > .inspector { position:fixed; top:72px; bottom:10px; width:min(320px,calc(100vw - 24px)); max-height:calc(100dvh - 82px); z-index:25; box-shadow:0 0 0 100vmax #0006; border:1px solid var(--line); background:var(--bg); }
+  .workspace > .sidebar { left:10px; }
+  .workspace > .inspector { right:10px; }
+  .splitter { display:none; }
+}
+@media (max-width:760px) {
+  .topbar { padding:8px 10px; gap:7px; }
+  .brand { font-size:12px; }
+  .orbital-mark { font-size:23px; }
+  .topstatus { justify-content:flex-start; width:100%; font-size:11px; }
+  .topstatus #linkStatus { display:inline; max-width:none; font-size:10px; }
+  .topstatus .mode-pill { margin-left:auto; }
+  .topstatus .badge { font-size:9px; }
+  .topstatus select { font-size:10px; max-width:145px; }
+  .workspace > main { padding:12px 10px 60px; }
+  .workspace-tools { gap:5px; }
+  .workspace-tools button, .workspace-tools select, .panel-menu > summary { min-height:34px; font-size:11px; }
+  .run-heading h1 { font-size:18px; }
+  .run-heading .button { font-size:10px; padding:5px 7px; }
+  .instrument-panel { width:100%; min-width:0; }
+  .instrument-panel.signals-panel { height:clamp(320px,calc(100dvh - 310px),600px); }
+  .instrument-panel.maximized { inset:8px; }
+  .panel-menu-body { position:fixed; left:10px; right:10px; width:auto; top:200px; max-width:none; }
+  .playback { position:sticky; gap:6px; flex-wrap:wrap; }
+  #seek { order:3; flex-basis:100%; }
+  .clock { font-size:10px; }
+  .procedure-stages { flex-wrap:wrap; }
+  .stage { flex:1 1 28%; font-size:9px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after { animation:none!important; transition:none!important; }
+  .topbar, .sidebar, .inspector, .instrument-panel, .operation-deck, .playback { backdrop-filter:none; }
+}

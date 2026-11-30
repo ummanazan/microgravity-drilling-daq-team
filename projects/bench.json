@@ -1,0 +1,20 @@
+{
+  "id":"bench",
+  "name":"General sensor bench",
+  "description":"A second experiment using the exact same acquisition, recording and replay core.",
+  "simulator":"bench",
+  "sample_rate_hz":20,
+  "channels":[
+    {"id":"temperature","name":"Temperature","unit":"degC","color":"#ffba6b","kind":"synthetic","panel":"Thermal response"},
+    {"id":"voltage","name":"Supply voltage","unit":"V","color":"#6eb6ff","kind":"synthetic","panel":"Supply"},
+    {"id":"current","name":"Current","unit":"A","color":"#59d9bb","kind":"synthetic","panel":"Supply"},
+    {"id":"power","name":"Electrical power","unit":"W","color":"#efd274","kind":"synthetic derived","panel":"Power"}
+  ],
+  "plots":[
+    {"name":"Thermal response","x":"time","channels":["temperature"]},
+    {"name":"Supply voltage","x":"time","channels":["voltage"]},
+    {"name":"Current","x":"time","channels":["current"]},
+    {"name":"Power","x":"time","channels":["power"]}
+  ],
+  "notes":"Invented bench signals. Demonstrates project reuse, not a thermal model or real test result. 20 Hz is only the simulator cadence."
+}

@@ -1,0 +1,9 @@
+# Preserve source bytes across Windows and Mac (checkouts stay byte-identical on every machine). Added 2026-11-14.
+* -text
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.f3d binary
+*.zip binary

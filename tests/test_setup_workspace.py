@@ -4,6 +4,8 @@ arduino-cli and Teensy core) and tools/lock_requirements.py (the hashed lock). E
 import hashlib
 import importlib.util
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -22,6 +24,8 @@ from tools import setup_workspace as setup  # noqa: E402
 
 LOCK_TEXT = (ROOT / 'requirements-lock.txt').read_text(encoding='utf-8')
 PINS = lockreq.parse_lock(LOCK_TEXT)
+# The lock setup installs on the machine running the tests (requirements-lock-macos.txt on a Mac).
+HERE_PINS = lockreq.parse_lock(setup.LOCK.read_text(encoding='utf-8'))
 
 
 def done(stdout='', stderr='', code=0):
@@ -91,6 +95,49 @@ class LockTests(unittest.TestCase):
         self.assertFalse(lockreq.windows_file('cffi-2.1.1-cp313-cp313-manylinux_2_17_x86_64.whl'))
         self.assertFalse(lockreq.windows_file('cffi-2.1.1-cp312-cp312-win_amd64.whl'))
 
+    def test_macos_lock_pins_the_window_bridge_and_no_windows_packages(self):
+        text = (ROOT / 'requirements-lock-macos.txt').read_text(encoding='utf-8')
+        pins = lockreq.parse_lock(text)
+        names = {setup.normalize(n) for n, _ in pins}
+        self.assertTrue({'pyserial', 'pywebview', 'pyobjc-core', 'pyobjc-framework-cocoa', 'pyobjc-framework-webkit',
+                         'bottle', 'proxy-tools', 'typing-extensions', 'setuptools'} <= names)
+        self.assertFalse(names & {'pythonnet', 'clr-loader', 'pywin32-ctypes', 'pyinstaller', 'pefile', 'pytest'})
+        for name, _ in pins:
+            self.assertIn('--hash=sha256:', setup.lock_block(text, name), name)
+        windows = dict((setup.normalize(n), v) for n, v in PINS)
+        for name, version in pins:                   # shared packages use the same version on both systems
+            if setup.normalize(name) in windows:
+                self.assertEqual(windows[setup.normalize(name)], version, name)
+        self.assertNotIn(b'\r\n', (ROOT / 'requirements-lock-macos.txt').read_bytes())
+
+    def test_macos_file_filter(self):
+        self.assertTrue(lockreq.macos_file('pyobjc_core-13.1-cp313-cp313-macosx_10_13_universal2.whl'))
+        self.assertTrue(lockreq.macos_file('cffi-2.1.1-cp313-cp313-macosx_11_0_arm64.whl'))
+        self.assertTrue(lockreq.macos_file('pyobjc_framework_uniformtypeidentifiers-13.1-py2.py3-none-any.whl'))
+        self.assertTrue(lockreq.macos_file('proxy_tools-0.1.0.tar.gz'))
+        self.assertFalse(lockreq.macos_file('cffi-2.1.1-cp313-cp313-win_amd64.whl'))
+        self.assertFalse(lockreq.macos_file('pyobjc_core-13.1-cp312-cp312-macosx_10_13_universal2.whl'))
+        self.assertFalse(lockreq.macos_file('cffi-2.1.1-cp313-cp313-manylinux_2_17_x86_64.whl'))
+
+    def test_platform_option_picks_the_macos_lock_and_its_wheels(self):
+        def fetch(url):
+            name = url.split('/')[4]
+            return json.dumps({'urls': [{'filename': f'{name}-1.0-py3-none-any.whl', 'digests': {'sha256': 'b' * 64}},
+                                        {'filename': f'{name}-1.0-cp313-cp313-macosx_11_0_arm64.whl',
+                                         'digests': {'sha256': 'c' * 64}},
+                                        {'filename': f'{name}-1.0-cp313-cp313-win_amd64.whl',
+                                         'digests': {'sha256': 'd' * 64}}]}).encode()
+        self.assertEqual(lockreq.LOCKS['macos'].name, 'requirements-lock-macos.txt')
+        self.assertEqual(lockreq.LOCK.name, 'requirements-lock.txt')        # the default stays the Windows lock
+        with tempfile.TemporaryDirectory() as folder:
+            lock = Path(folder) / 'lock.txt'
+            lock.write_text('# mac\n\nfoo==1.0\n')
+            self.assertEqual(lockreq.main(['--platform', 'macos'], fetch, lock, lambda *a: None), 0)
+            text = lock.read_text()
+            self.assertIn('c' * 64, text)
+            self.assertNotIn('d' * 64, text)
+            self.assertNotIn(b'\r\n', lock.read_bytes())                    # LF on every system
+
     def test_rewrite_and_check(self):
         def fetch(url):
             name = url.split('/')[4]
@@ -117,20 +164,103 @@ class FindPythonTests(unittest.TestCase):
             if cmd[0] == 'py':
                 return done(json.dumps([[3, 13, 9], 'C:/Python313/python.exe']))
             raise AssertionError('python should not be asked when py -3.13 works')
-        cmd, version, exe, others = setup.find_python(run)
+        cmd, version, exe, others = setup.find_python(run, 'win32')
         self.assertEqual((cmd, version), (['py', '-3.13'], (3, 13, 9)))
 
         def run_old(cmd, **kw):
             if cmd[0] == 'py':
                 raise FileNotFoundError
             return done(json.dumps([[3, 11, 5], 'C:/old/python.exe']))
-        cmd, version, exe, others = setup.find_python(run_old)
+        cmd, version, exe, others = setup.find_python(run_old, 'win32')
         self.assertIsNone(cmd)
         self.assertEqual(others, ['3.11.5 (C:/old/python.exe)'])
 
     def test_store_alias_counts_as_missing(self):
-        cmd, *_ = setup.find_python(lambda c, **k: done('', 'Python was not found', 9009))
+        cmd, *_ = setup.find_python(lambda c, **k: done('', 'Python was not found', 9009), 'win32')
         self.assertIsNone(cmd)
+
+    def test_mac_asks_for_the_python_org_install_before_conda_or_apple_python3(self):
+        tried = []
+
+        def run(cmd, **kw):
+            tried.append(cmd[0])
+            if cmd[0] == setup.MAC_FRAMEWORK_PYTHON:
+                raise FileNotFoundError                     # not installed from python.org
+            if cmd[0] == 'python3.13':
+                return done('', 'command not found', 127)
+            if cmd[0] == 'python3':
+                return done(json.dumps([[3, 10, 14], '/opt/conda/bin/python3']))   # a conda base env
+            if cmd[0] == '/usr/local/bin/python3.13':
+                return done(json.dumps([[3, 13, 9], '/usr/local/bin/python3.13']))
+            return done('', 'no', 1)
+        cmd, version, exe, others = setup.find_python(run, 'darwin')
+        self.assertEqual(cmd, ['/usr/local/bin/python3.13'])
+        self.assertEqual(tried[0], '/Library/Frameworks/Python.framework/Versions/3.13/bin/python3')
+        self.assertNotIn('python3', tried)                  # found before the generic python3
+        cmd, version, exe, others = setup.find_python(
+            lambda c, **k: done(json.dumps([[3, 10, 14], '/opt/conda/bin/python3'])) if c[0] == 'python3'
+            else done('', 'no', 1), 'darwin')
+        self.assertIsNone(cmd)
+        self.assertEqual(others, ['3.10.14 (/opt/conda/bin/python3)'])
+        self.assertEqual(setup.python_candidates('win32'), [['py', '-3.13'], ['python']])
+
+
+class PlatformChoiceTests(unittest.TestCase):
+    def test_each_system_installs_its_own_lock(self):
+        self.assertEqual(setup.lock_for('win32').name, 'requirements-lock.txt')
+        self.assertEqual(setup.lock_for('darwin').name, 'requirements-lock-macos.txt')
+        self.assertEqual(setup.lock_for('linux').name, 'requirements-lock.txt')   # server-only tests on Linux
+        self.assertTrue(setup.lock_for('darwin').is_file())
+        self.assertEqual(setup.LOCK, setup.lock_for(sys.platform))
+        self.assertEqual(setup.setup_name('win32'), 'Setup.cmd')
+        self.assertEqual(setup.setup_name('darwin'), 'Setup.command')
+
+    def test_pip_installs_this_systems_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            fake = FakeVenv(folder)
+            _, probe = setup.ensure_venv(fake.venv, run=fake, say=lambda *a: None, python='py313')
+            mac_lock = setup.lock_for('darwin')
+            log = []
+            changed, probe = setup.ensure_packages(probe, fake.venv, lock=mac_lock, run=fake, say=log.append)
+            self.assertTrue(changed)
+            last = fake.pip_calls()[-1]
+            self.assertEqual(last[last.index('-r') + 1], str(mac_lock))
+            self.assertIn('requirements-lock-macos.txt', log[-1])
+            self.assertIn('pyobjc-framework-WebKit', probe['packages'])
+
+    def test_mac_skips_the_windows_firmware_toolchain_with_one_info_line(self):
+        log = []
+        for flag in (None, True):
+            log.clear()
+            self.assertFalse(setup.want_firmware(SimpleNamespace(firmware=flag, yes=True), None, ask=None,
+                                                 say=log.append, platform='darwin'))
+            self.assertEqual(len(log), 1)
+            self.assertTrue(log[0].startswith('Firmware tools: INFO: not set up on macOS'), log)
+            self.assertIn('Windows', log[0])
+        self.assertTrue(setup.firmware_supported('win32'))
+        self.assertFalse(setup.firmware_supported('darwin'))
+
+    def test_setup_command_finds_python_313_and_forwards_arguments(self):
+        text = (ROOT / 'Setup.command').read_text(encoding='utf-8')
+        self.assertTrue(text.startswith('#!/bin/sh\n'))
+        self.assertIn(setup.MAC_FRAMEWORK_PYTHON, text)
+        self.assertIn('python3.13', text)
+        self.assertIn('"$PY" tools/setup_workspace.py "$@"', text)
+        self.assertIn('https://www.python.org/downloads/', text)
+        self.assertIn('sys.version_info[:2] == (3, 13)', text)
+        launch = (ROOT / 'Launch DAQ.command').read_text(encoding='utf-8')
+        self.assertTrue(launch.startswith('#!/bin/sh\n'))
+        self.assertIn('exec "$PY" tools/app/orbital_daq_app.py', launch)
+        self.assertIn('Setup.command', launch)
+        for name in ('Setup.command', 'Launch DAQ.command'):
+            self.assertNotIn(b'\r', (ROOT / name).read_bytes(), name)        # a CR breaks /bin/sh
+
+    @unittest.skipUnless((ROOT / '.git').exists() and shutil.which('git'), 'needs the Git checkout and git')
+    def test_mac_launchers_are_executable_in_git(self):
+        out = subprocess.run(['git', 'ls-files', '-s', 'Setup.command', 'Launch DAQ.command'], cwd=str(ROOT),
+                             capture_output=True, text=True, timeout=60).stdout
+        modes = sorted(line.split()[0] for line in out.splitlines())
+        self.assertEqual(modes, ['100755', '100755'], out)
 
 
 class VenvAndPackageTests(unittest.TestCase):
@@ -162,7 +292,7 @@ class VenvAndPackageTests(unittest.TestCase):
 
     def test_one_wrong_package_reinstalls_from_the_lock_without_setuptools_pass(self):
         with tempfile.TemporaryDirectory() as folder:
-            installed = dict(PINS)
+            installed = dict(HERE_PINS)
             installed['pyserial'] = '3.4'
             fake = FakeVenv(folder, installed)
             setup.venv_python(fake.venv).parent.mkdir(parents=True)
@@ -217,18 +347,20 @@ class FirmwareChoiceAndMainTests(unittest.TestCase):
         tty = SimpleNamespace(isatty=lambda: True)
         pipe = SimpleNamespace(isatty=lambda: False)
         with mock.patch.object(firmware, 'status', return_value={'ready': False}),                 mock.patch.object(firmware, 'root_path_ok', return_value=True):
-            self.assertFalse(setup.want_firmware(self.args(firmware=False), tty, ask=None, say=lambda *a: None))
-            self.assertTrue(setup.want_firmware(self.args(firmware=True), tty, ask=None, say=lambda *a: None))
-            self.assertTrue(setup.want_firmware(self.args(yes=True), tty, ask=None, say=lambda *a: None))
-            self.assertTrue(setup.want_firmware(self.args(), pipe, ask=None, say=lambda *a: None))
-            self.assertFalse(setup.want_firmware(self.args(), tty, ask=lambda q: 'n', say=lambda *a: None))
-            self.assertTrue(setup.want_firmware(self.args(), tty, ask=lambda q: '', say=lambda *a: None))
+            win = {'say': lambda *a: None, 'platform': 'win32'}
+            self.assertFalse(setup.want_firmware(self.args(firmware=False), tty, ask=None, **win))
+            self.assertTrue(setup.want_firmware(self.args(firmware=True), tty, ask=None, **win))
+            self.assertTrue(setup.want_firmware(self.args(yes=True), tty, ask=None, **win))
+            self.assertTrue(setup.want_firmware(self.args(), pipe, ask=None, **win))
+            self.assertFalse(setup.want_firmware(self.args(), tty, ask=lambda q: 'n', **win))
+            self.assertTrue(setup.want_firmware(self.args(), tty, ask=lambda q: '', **win))
 
     def run_main(self, argv, changed_venv=False, changed_pkgs=False, firmware_changed=False, doctor_code=0):
         log = []
-        probe = {'version': [3, 13, 9], 'packages': dict(PINS)}
+        probe = {'version': [3, 13, 9], 'packages': dict(HERE_PINS)}
         firmware_setup = mock.Mock(return_value=firmware_changed)
-        with mock.patch.object(setup, 'ensure_venv', return_value=(changed_venv, probe)), \
+        with mock.patch.object(setup, 'firmware_supported', return_value=True), \
+                mock.patch.object(setup, 'ensure_venv', return_value=(changed_venv, probe)), \
                 mock.patch.object(setup, 'ensure_packages', return_value=(changed_pkgs, probe)), \
                 mock.patch.object(setup, 'run_doctor', return_value=doctor_code) as doctor, \
                 mock.patch.object(firmware, 'status', return_value={'ready': False}):
@@ -255,8 +387,9 @@ class FirmwareChoiceAndMainTests(unittest.TestCase):
 
     def test_firmware_failure_is_reported_but_doctor_still_runs(self):
         log = []
-        probe = {'version': [3, 13, 9], 'packages': dict(PINS)}
-        with mock.patch.object(setup, 'ensure_venv', return_value=(False, probe)), \
+        probe = {'version': [3, 13, 9], 'packages': dict(HERE_PINS)}
+        with mock.patch.object(setup, 'firmware_supported', return_value=True), \
+                mock.patch.object(setup, 'ensure_venv', return_value=(False, probe)), \
                 mock.patch.object(setup, 'ensure_packages', return_value=(False, probe)), \
                 mock.patch.object(setup, 'run_doctor', return_value=0) as doctor:
             code = setup.main(['--firmware'], say=log.append,
@@ -427,8 +560,10 @@ class FirmwareToolTests(unittest.TestCase):
     def test_long_folder_path_skips_firmware_unless_asked_for(self):
         log = []
         with mock.patch.object(firmware, 'status', return_value={'ready': False}),                 mock.patch.object(firmware, 'root_path_ok', return_value=False):
-            self.assertFalse(setup.want_firmware(SimpleNamespace(firmware=None, yes=True), None, ask=None, say=log.append))
-            self.assertTrue(setup.want_firmware(SimpleNamespace(firmware=True, yes=False), None, ask=None, say=log.append))
+            self.assertFalse(setup.want_firmware(SimpleNamespace(firmware=None, yes=True), None, ask=None,
+                                                 say=log.append, platform='win32'))
+            self.assertTrue(setup.want_firmware(SimpleNamespace(firmware=True, yes=False), None, ask=None,
+                                                say=log.append, platform='win32'))
         self.assertIn('shorter folder', log[0])
 
     def test_firmware_setup_refuses_a_too_long_folder_before_downloading(self):

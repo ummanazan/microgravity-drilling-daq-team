@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -338,6 +339,55 @@ class DesktopAppTests(unittest.TestCase):
             self.assertEqual(app.open_edge_window(url), 'browser')
         browser.assert_called_once_with(url)
 
+    def test_without_a_native_window_and_without_edge_the_default_browser_opens(self):
+        # A Mac whose pywebview cannot start: the default browser shows the app, the watchdog ends the server.
+        url = 'http://127.0.0.1:8767/'
+        server = mock.Mock()
+        with mock.patch.object(app, 'open_webview_window', return_value=False), \
+             mock.patch.object(app, 'find_edge', return_value=None), \
+             mock.patch.object(app.subprocess, 'Popen') as popen, \
+             mock.patch.object(app.webbrowser, 'open') as browser:
+            self.assertEqual(app.open_window(url, server), 'browser')
+        browser.assert_called_once_with(url)
+        popen.assert_not_called()
+        server.start_watchdog.assert_called_once()
+        if os.name != 'nt':
+            self.assertIsNone(app.find_edge())                          # Edge app mode is Windows-only
+
+    def test_mac_window_uses_the_cocoa_backend_and_windows_start_call_is_unchanged(self):
+        for platform, gui in (('darwin', 'cocoa'), ('win32', None)):
+            fake = mock.Mock()
+            with mock.patch.dict(sys.modules, {'webview': fake}), \
+                 mock.patch.object(app, 'sys', SimpleNamespace(platform=platform)), \
+                 mock.patch.object(app, 'webview2_available', return_value=True), \
+                 mock.patch.object(app, 'screen_size', return_value=None):
+                self.assertTrue(app.open_webview_window('http://127.0.0.1:8767/'))
+            start = fake.start.call_args.kwargs
+            self.assertEqual(start.get('gui'), gui, platform)
+            self.assertEqual(sorted(k for k in start if k != 'gui'), ['debug', 'icon', 'private_mode', 'storage_path'])
+
+    def test_mac_native_window_needs_the_cocoa_backend(self):
+        import types
+        fake, cocoa = mock.Mock(), types.ModuleType('webview.platforms.cocoa')
+        with_cocoa, without = types.ModuleType('webview.platforms'), types.ModuleType('webview.platforms')
+        with_cocoa.cocoa = cocoa
+        with mock.patch.object(app, 'sys', SimpleNamespace(platform='darwin')):
+            with mock.patch.dict(sys.modules, {'webview': fake, 'webview.platforms': with_cocoa,
+                                               'webview.platforms.cocoa': cocoa}):
+                self.assertTrue(app.webview2_available())
+            with mock.patch.dict(sys.modules, {'webview': fake, 'webview.platforms': without}):
+                sys.modules.pop('webview.platforms.cocoa', None)   # restored by patch.dict
+                self.assertFalse(app.webview2_available())          # pyobjc missing: ImportError
+
+    def test_open_data_folder_uses_finder_on_a_mac(self):
+        with mock.patch.object(app.subprocess, 'Popen') as popen:
+            app.open_in_finder(Path('/Users/someone/OrbitalDAQ/runs'))
+        self.assertEqual(popen.call_args[0][0], ['open', str(Path('/Users/someone/OrbitalDAQ/runs'))])
+        self.assertNotIn('shell', popen.call_args.kwargs)
+        source = (ROOT / 'tools' / 'app' / 'orbital_daq_app.py').read_text(encoding='utf-8')
+        self.assertIn("elif sys.platform == 'darwin':               # macOS: Finder\n"
+                      "        server.folder_opener = open_in_finder", source)
+
     def test_one_launcher_runs_the_desktop_app_entry(self):
         self.assertTrue((ROOT / 'Launch DAQ.cmd').exists())
         self.assertFalse((ROOT / 'Launch Mission Control.cmd').exists())
@@ -450,6 +500,10 @@ class PathTests(unittest.TestCase):
         with mock.patch.object(paths.sys, 'platform', 'darwin'):
             self.assertEqual(paths.machine_settings_file(),
                              Path.home() / 'Library' / 'Application Support' / 'OrbitalDAQ' / 'settings.json')
+            # App internals (log, window storage) stay out of the ~/OrbitalDAQ data folder on a Mac.
+            self.assertEqual(paths.app_internal_dir(), Path.home() / 'Library' / 'Application Support' / 'OrbitalDAQ')
+            self.assertEqual(paths.default_data_dir(), Path.home() / 'OrbitalDAQ' / 'runs')
+            self.assertNotEqual(paths.app_internal_dir(), paths.user_data_root())
         with mock.patch.object(paths.sys, 'platform', 'linux'), \
              mock.patch.dict(os.environ, {'XDG_CONFIG_HOME': str(TEMP_ROOT / 'xdg')}):
             self.assertEqual(paths.machine_settings_file(), TEMP_ROOT / 'xdg' / 'OrbitalDAQ' / 'settings.json')

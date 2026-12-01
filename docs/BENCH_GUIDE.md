@@ -7,6 +7,7 @@ Status (2026-11-27): the Teensy, the microSD logging, the USB link and one ISM33
 ## Before you start
 
 - The computer is set up: `Setup.cmd` has run and the doctor ends with `DOCTOR: PASS` ([README quick start](../README.md#quick-start-windows)).
+- On a Mac: `Setup.command` instead ([README, On a Mac](../README.md#on-a-mac)). Every check, the live view, session downloads and calibration work the same there; write `.venv/bin/python` for `.venv\Scripts\python.exe`, forward slashes in paths, `~/OrbitalDAQ/...` for `C:\Users\<you>\OrbitalDAQ\...`, and the port as `/dev/cu.usbmodem...` (from `ports`) instead of `COM4`. Flashing a build is the one step that stays on the Windows PC for now.
 - You have tried the app on SYNTHETIC data (Connect tab, Virtual rig) and run the rehearsal once:
 
 ```powershell
@@ -96,7 +97,7 @@ Healthy: `DOCTOR: PASS (n checks)`. With the board plugged in, the `teensy usb` 
 .venv\Scripts\python.exe -m tools.bringup ports
 ```
 
-Healthy: `PASS  Teensy found  COM4 (USB 16C0:0483)`. Note the COM name. `16C0:0483` is the Teensy's USB ID; other ports belong to other devices.
+Healthy: `PASS  Teensy found  COM4 (USB 16C0:0483)`. Note the COM name. `16C0:0483` is the Teensy's USB ID; other ports belong to other devices. On a Mac the line reads `PASS  Teensy found  /dev/cu.usbmodem<digits> (USB 16C0:0483)`, and ports such as `/dev/cu.Bluetooth-Incoming-Port` are built into the Mac.
 
 ### 3. Is the live stream healthy?
 

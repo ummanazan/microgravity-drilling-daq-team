@@ -2,6 +2,8 @@
 
 Run from the repo folder with the project Python. Close the app's USB connection first: one program at a
 time can hold the COM port (the app's Connect tab has the same commands under "Card on the Teensy").
+On a Mac: .venv/bin/python instead of .venv\\Scripts\\python.exe, and the port is /dev/cu.usbmodem...
+(`python -m tools.bringup ports` prints it) instead of COM4.
 
   .venv\\Scripts\\python.exe -m tools.daqlink info --port COM4
       Wait for the logger's hello and show what it supports (commands, parser self-test, IMU clock trims).
@@ -217,7 +219,8 @@ def run(args, say=print, transport_factory=None):
                     f"{ha.get('ring_high_water')} B, command pauses {ha.get('cmd_pauses', 'n/a')}")
             say(f"50 Hz lines received during the download: {after['samples'] - before['samples']}, "
                 f"sequence gaps +{after['gaps'] - before['gaps']}")
-            say(f"stage tools take it as is: .venv\\Scripts\\python.exe -m tools.bringup stage-b --session "
+            from tools.serial_ports import venv_python
+            say(f"stage tools take it as is: {venv_python()} -m tools.bringup stage-b --session "
                 f"\"{report['folder']}\" --out <a folder outside the session>")
             return 0
         if args.command == 'put-config':

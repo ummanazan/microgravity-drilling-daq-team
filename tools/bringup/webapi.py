@@ -17,6 +17,7 @@ a terminal, where the flash script asks its two safety questions.
 """
 import json
 import re
+import sys
 import threading
 import time
 import uuid
@@ -52,6 +53,9 @@ FLASH_DISPLAY = '.venv\\Scripts\\python.exe tools\\flash_teensy_logger.py'
 FLASH_NOTE = ('Run it in PowerShell from the repo folder. The flash script asks two safety questions in the '
               'terminal: answer yes (the Teensy is on USB power only) and no (no motor driver is connected). '
               'Without --i-have-the-board it only prints the plan. This page never flashes the board.')
+if sys.platform != 'win32':      # the pinned Teensy toolchain is the Windows build (tools/setup_firmware_tools.py)
+    FLASH_NOTE += (' Compiling and flashing run on a Windows PC for now: flash there, then come back to this '
+                   'computer for the checks.')
 
 VARIANTS = {
     'synth': 'SYNTH build: generated data, no sensors needed (Stage A)',
@@ -68,7 +72,8 @@ STAGES = [
                 'and flash.'],
      'wiring_section': None, 'variants': [], 'checks': ['ports'], 'expect': [],
      'steps': ['Click List ports. It only lists ports; it never opens one.',
-               'PASS looks like "Teensy found COM5 (USB 16C0:0483)". Note the COM name.']},
+               'PASS looks like "Teensy found COM5 (USB 16C0:0483)" on Windows, or "Teensy found '
+               '/dev/cu.usbmodem... (USB 16C0:0483)" on a Mac. Note the port name.']},
     {'id': 'stage-a', 'title': 'Stage A: bare Teensy plus SD card', 'short': 'Bare Teensy + SD',
      'wiring': ['Nothing is wired. Only the microSD card goes into the Teensy slot (contacts facing the board, '
                 'pushed in until flush).'],

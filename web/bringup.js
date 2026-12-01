@@ -110,7 +110,7 @@
  const jobRunning=()=>!!(state.status&&state.status.job&&(state.status.job.status==='running'||state.status.job.stopping));
 
  function portsBlock(s){
-  const b=el('div',null,'check-block');b.append(el('h3','List serial ports'),el('p','Lists the ports Windows knows about and flags the Teensy by its USB id (16C0:0483). It never opens a port.'));
+  const b=el('div',null,'check-block');b.append(el('h3','List serial ports'),el('p','Lists the serial ports this computer knows about (COM5 on Windows, /dev/cu.usbmodem... on a Mac) and flags the Teensy by its USB id (16C0:0483). It never opens a port.'));
   const btn=runButton('runPorts','List ports',jobRunning());btn.onclick=act(()=>start('ports',{}));b.append(btn,lastLine(s.id,'ports'));return b;
  }
  function listenBlock(s){

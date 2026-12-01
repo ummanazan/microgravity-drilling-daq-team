@@ -212,6 +212,12 @@ def main(argv=None, runner=subprocess.run, input_fn=input, builder=build_variant
     ap.add_argument('--out', help='folder for the flash record JSON (default: your home OrbitalDAQ-bringup folder)')
     args = ap.parse_args(argv)
 
+    if sys.platform != 'win32':
+        # The pinned arduino-cli and Teensy core (tools/setup_firmware_tools.py) are the Windows builds.
+        say(f'REFUSED: compiling and flashing the Teensy run on a Windows PC for now (the pinned Teensy toolchain is '
+            f'the Windows build; this is {sys.platform}). Nothing was compiled, copied or uploaded.')
+        say('Flash on the Windows PC, then use this computer for the checks, live view and downloads.')
+        return EXIT_REFUSED
     try:
         core = core_paths(tools)
     except (OSError, KeyError, ValueError, FlashError) as error:

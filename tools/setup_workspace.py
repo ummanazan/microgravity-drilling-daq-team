@@ -1,12 +1,15 @@
-"""One-command setup for a fresh clone. Setup.cmd (double-click it) runs this, then the doctor.
+"""One-command setup for a fresh clone. Setup.cmd (Windows) or Setup.command (macOS) runs this, then the doctor.
 
 Steps, each one skipped when it is already done (a second run changes nothing and says so):
-  1. check this is Python 3.13 (the version the lock and the tests are made for);
+  1. check this is Python 3.13 (the version the locks and the tests are made for);
   2. create .venv in the repo folder if it is missing (python -m venv, which brings pip with it);
-  3. install requirements-lock.txt into .venv with pip --require-hashes (every package pinned and
-     hash-checked; nothing goes to pip's per-user cache: --no-cache-dir);
+  3. install the lock for this system into .venv with pip --require-hashes (every package pinned and
+     hash-checked; nothing goes to pip's per-user cache: --no-cache-dir): requirements-lock.txt on
+     Windows, requirements-lock-macos.txt on macOS;
   4. optionally set up the firmware toolchain (tools/setup_firmware_tools.py: arduino-cli 1.5.1 and
-     Teensy core 1.62.0 in .tools/arduino, about 100 MB to download, about 1 GB on disk);
+     Teensy core 1.62.0 in .tools/arduino, about 100 MB to download, about 1 GB on disk). The pinned
+     toolchain is the Windows build, so on macOS this step is skipped: compiling and flashing the Teensy
+     stay on Windows for now;
   5. run the doctor (python -m tools.doctor) and exit with its result.
 
 Everything it creates is inside the repo folder (.venv, .tools); temporary files of pip and
@@ -36,9 +39,27 @@ from tools import setup_firmware_tools as firmware  # noqa: E402
 from tools.lock_requirements import parse_lock  # noqa: E402
 
 VENV = ROOT / '.venv'
-LOCK = ROOT / 'requirements-lock.txt'
+LOCKS = {'win32': 'requirements-lock.txt', 'darwin': 'requirements-lock-macos.txt'}
 PYTHON_VERSION = (3, 13)
 PYTHON_URL = 'https://www.python.org/downloads/'
+# Where python.org's macOS installer puts Python 3.13. On a Mac, `python3` on PATH is often another version
+# (Apple's 3.9 in /usr/bin, or a conda base environment), so setup asks for 3.13 by its full path first.
+MAC_FRAMEWORK_PYTHON = '/Library/Frameworks/Python.framework/Versions/3.13/bin/python3'
+
+
+def lock_for(platform=sys.platform, root=ROOT):
+    """The lock file this system installs: requirements-lock-macos.txt on macOS, requirements-lock.txt
+    everywhere else (Windows, and Linux for the server-only tests)."""
+    return Path(root) / LOCKS.get(platform, LOCKS['win32'])
+
+
+def setup_name(platform=sys.platform):
+    """What the user double-clicks to run setup on this system (used in every 'run ...' hint)."""
+    return 'Setup.cmd' if platform == 'win32' else 'Setup.command'
+
+
+LOCK = lock_for()
+SETUP = setup_name()
 PIP_FLAGS = ['--no-cache-dir', '--disable-pip-version-check', '--no-input', '--require-hashes']
 # Run inside the .venv Python by probe_venv(): its version and installed packages (and serial ports, which
 # pyserial lists without opening any).
@@ -74,13 +95,26 @@ def venv_python(venv=VENV):
     return Path(venv) / 'Scripts' / 'python.exe' if os.name == 'nt' else Path(venv) / 'bin' / 'python'
 
 
-def find_python(run=subprocess.run):
-    """First Python 3.13 found: the py launcher (py -3.13), then `python` on PATH.
+def python_candidates(platform=sys.platform):
+    """Commands that may start Python 3.13, in the order setup tries them.
+    Windows: the py launcher (py -3.13), then `python` on PATH.
+    macOS: python.org's install path, `python3.13` on PATH, Homebrew's two install paths, then `python3`."""
+    want = f'{PYTHON_VERSION[0]}.{PYTHON_VERSION[1]}'
+    if platform == 'win32':
+        return [['py', f'-{want}'], ['python']]
+    if platform == 'darwin':
+        return [[MAC_FRAMEWORK_PYTHON], [f'python{want}'], [f'/opt/homebrew/bin/python{want}'],
+                [f'/usr/local/bin/python{want}'], ['python3']]
+    return [[f'python{want}'], ['python3'], ['python']]
+
+
+def find_python(run=subprocess.run, platform=sys.platform):
+    """First Python 3.13 found among python_candidates(platform).
     Returns (command, version, executable, others) where others lists other versions seen; command is
     None when no 3.13 was found."""
     code = 'import json, sys; print(json.dumps([list(sys.version_info[:3]), sys.executable]))'
     others = []
-    for cmd in (['py', f'-{PYTHON_VERSION[0]}.{PYTHON_VERSION[1]}'], ['python']):
+    for cmd in python_candidates(platform):
         try:
             result = run(cmd + ['-c', code], capture_output=True, text=True, timeout=60)
         except (OSError, subprocess.SubprocessError):
@@ -93,7 +127,9 @@ def find_python(run=subprocess.run):
             continue
         if tuple(version[:2]) == PYTHON_VERSION:
             return cmd, tuple(version), executable, others
-        others.append(f"{'.'.join(map(str, version))} ({executable})")
+        seen = f"{'.'.join(map(str, version))} ({executable})"
+        if seen not in others:
+            others.append(seen)
     return None, None, None, others
 
 
@@ -176,7 +212,7 @@ def ensure_venv(venv=VENV, recreate=False, run=subprocess.run, say=print, python
     if not py.is_file():
         if venv.exists():
             raise SetupStop(f'{venv} exists but has no {py.name}: it is incomplete. '
-                            'Run Setup.cmd --recreate-venv (it deletes and rebuilds only that folder).')
+                            f'Run {SETUP} --recreate-venv (it deletes and rebuilds only that folder).')
         say(f'.venv: creating {venv} with Python {sys.version.split()[0]}')
         result = run([python or base_python(), '-m', 'venv', str(venv)], text=True)
         if result.returncode or not py.is_file():
@@ -184,10 +220,10 @@ def ensure_venv(venv=VENV, recreate=False, run=subprocess.run, say=print, python
         changed = True
     probe = probe_venv(py, run)
     if probe is None:
-        raise SetupStop(f'{py} does not run. Run Setup.cmd --recreate-venv to rebuild the .venv folder.')
+        raise SetupStop(f'{py} does not run. Run {SETUP} --recreate-venv to rebuild the .venv folder.')
     if tuple(probe['version'][:2]) != PYTHON_VERSION:
         raise SetupStop(f".venv uses Python {'.'.join(map(str, probe['version']))}, not "
-                        f"{PYTHON_VERSION[0]}.{PYTHON_VERSION[1]}. Run Setup.cmd --recreate-venv.")
+                        f"{PYTHON_VERSION[0]}.{PYTHON_VERSION[1]}. Run {SETUP} --recreate-venv.")
     if not changed:
         say(f".venv: already in place (Python {'.'.join(map(str, probe['version']))})")
     return changed, probe
@@ -202,9 +238,9 @@ def ensure_packages(probe, venv=VENV, lock=LOCK, run=subprocess.run, say=print):
     if extras:
         say(f"packages: not in the lock, left alone: {', '.join(extras)}")
     if not wrong:
-        say(f'packages: all {len(pins)} match requirements-lock.txt; nothing to install')
+        say(f'packages: all {len(pins)} match {Path(lock).name}; nothing to install')
         return False, probe
-    say(f'packages: installing {len(wrong)} of {len(pins)} from requirements-lock.txt: '
+    say(f'packages: installing {len(wrong)} of {len(pins)} from {Path(lock).name}: '
         + ', '.join(f'{n}=={v}' for n, v, _ in wrong))
     tmp = Path(venv) / 'setup-tmp'
     env = child_env(tmp)
@@ -222,22 +258,36 @@ def ensure_packages(probe, venv=VENV, lock=LOCK, run=subprocess.run, say=print):
                    env=env, text=True)
         if step.returncode:
             raise SetupStop(f'pip install failed (exit {step.returncode}); see the pip output above. '
-                            'Check the internet connection and run Setup.cmd again.')
+                            f'Check the internet connection and run {SETUP} again.')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     probe = probe_venv(py, run)
     if probe is None:
-        raise SetupStop('the .venv Python stopped running after pip install. Run Setup.cmd --recreate-venv.')
+        raise SetupStop(f'the .venv Python stopped running after pip install. Run {SETUP} --recreate-venv.')
     still, _ = compare_packages(pins, probe['packages'])
     if still:
         raise SetupStop('after pip install these still differ from the lock: '
                         + ', '.join(f'{n} (want {v}, have {h})' for n, v, h in still))
-    say(f'packages: all {len(pins)} now match requirements-lock.txt')
+    say(f'packages: all {len(pins)} now match {Path(lock).name}')
     return True, probe
 
 
-def want_firmware(args, stdin=None, ask=input, say=print):
-    """True/False from --firmware/--no-firmware; otherwise yes with --yes or without a console, else ask."""
+FIRMWARE_ELSEWHERE = ('Firmware tools: INFO: not set up on {system}: the pinned arduino-cli 1.5.1 and Teensy core '
+                      '1.62.0 are the Windows builds, so compiling and flashing the Teensy stay on Windows for now. '
+                      'Everything else (checks, live view, review, session downloads, calibration tools) works here.')
+
+
+def firmware_supported(platform=sys.platform):
+    """The pinned firmware toolchain (tools/setup_firmware_tools.py) is the Windows build."""
+    return platform == 'win32'
+
+
+def want_firmware(args, stdin=None, ask=input, say=print, platform=sys.platform):
+    """True/False from --firmware/--no-firmware; otherwise yes with --yes or without a console, else ask.
+    Always False (with one INFO line) where the pinned toolchain does not run (macOS, Linux)."""
+    if not firmware_supported(platform):
+        say(FIRMWARE_ELSEWHERE.format(system='macOS' if platform == 'darwin' else platform))
+        return False
     if args.firmware is not None:
         return args.firmware
     if firmware.status()['ready']:
@@ -274,13 +324,14 @@ def main(argv=None, run=subprocess.run, say=print, ask=input, stdin=None, firmwa
     parser.add_argument('--recreate-venv', action='store_true', help='delete the project .venv and build it again')
     parser.add_argument('--no-doctor', action='store_true', help='do not run the doctor at the end')
     parser.add_argument('--yes', action='store_true', help='do not ask; take the defaults')
-    parser.add_argument('--no-pause', action='store_true', help='(used by Setup.cmd: do not wait for a key at the end)')
+    parser.add_argument('--no-pause', action='store_true',
+                        help='(used by Setup.cmd and Setup.command: do not wait for a key at the end)')
     args = parser.parse_args(argv)
     started = time.monotonic()
     say(f'Orbital DAQ setup in {ROOT}')
     if sys.version_info[:2] != PYTHON_VERSION:
         say(f'Setup: STOPPED: this is Python {sys.version.split()[0]}; Orbital DAQ needs Python '
-            f'{PYTHON_VERSION[0]}.{PYTHON_VERSION[1]}. Install it from {PYTHON_URL} and run Setup.cmd again.')
+            f'{PYTHON_VERSION[0]}.{PYTHON_VERSION[1]}. Install it from {PYTHON_URL} and run {SETUP} again.')
         return 2
     changes = []
     status = 0
@@ -301,7 +352,8 @@ def main(argv=None, run=subprocess.run, say=print, ask=input, stdin=None, firmwa
         except (firmware.SetupError, OSError, subprocess.SubprocessError) as error:
             say(f'Firmware tools: STOPPED: {error}')
             status = 1
-    elif args.firmware is False or firmware.root_path_ok():   # a too-long folder already got its own explanation
+    elif firmware_supported() and (args.firmware is False or firmware.root_path_ok()):
+        # (a too-long folder, and a system without the toolchain, already got their own explanation)
         say('Firmware tools: skipped (run Setup.cmd --firmware to add them later)')
     elapsed = time.monotonic() - started
     say(f"Setup: {'changed: ' + ', '.join(changes) if changes else 'nothing changed (already set up)'} "

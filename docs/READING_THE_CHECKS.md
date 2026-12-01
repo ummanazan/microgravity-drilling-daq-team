@@ -61,6 +61,24 @@ How to read it:
 | videos | The four orbital background videos in `web\assets\videos` (too large for Git, so a clone does not have them) | Never fails: without them the Cinema skin shows the still planet picture |
 | teensy usb | Lists serial ports through pyserial and looks for the logger's USB ID 16C0:0483; never opens a port | Never fails: PASS with the COM name when the logger is plugged in, INFO otherwise (section 1 explains each case) |
 
+On a Mac, setup is `./Setup.command` (or a double-click) and the doctor is `.venv/bin/python -m tools.doctor` (without a `.venv`: `python3 -m tools.doctor`). The lines differ in four places: `python` looks for python.org's 3.13 first (`/Library/Frameworks/Python.framework/Versions/3.13/bin/python3`, then `python3.13`, Homebrew's paths, then `python3`); the `pkg` lines are the 12 packages of `requirements-lock-macos.txt`; `window` loads pywebview's Cocoa backend (WKWebView) without opening a window; and `arduino-cli`, `teensy core` and `folder path` are always INFO, because compiling and flashing stay on Windows for now. The Teensy shows as `/dev/cu.usbmodem<digits>`. Output on a Mac with the logger plugged in, 2026-12-01 (home folder shortened to `~`, 9 `pkg` lines left out):
+
+```
+PASS  python                         Python 3.13.9 (/Library/Frameworks/Python.framework/Versions/3.13/bin)
+PASS  .venv                          Python 3.13.9 (~/dev/microgravity-drilling-daq/.venv/bin/python)
+PASS  pkg pyobjc-framework-WebKit    13.1
+PASS  pkg pyserial                   3.5
+PASS  pkg pywebview                  6.2.1
+PASS  window                         pywebview 6 Cocoa backend loads (pyobjc + WebKit WKWebView); no window opened
+INFO  arduino-cli                    Windows only for now: compile and flash the Teensy on a Windows PC; everything else works here
+INFO  teensy core                    Windows only for now: compile and flash the Teensy on a Windows PC; everything else works here
+INFO  folder path                    42 characters; the length limit only matters for compiling firmware on Windows
+PASS  data folder                    ~/OrbitalDAQ/runs (default) will be created on the first run (in ~)
+INFO  videos                         0 of 4 background videos (not in Git, too large); the Cinema skin shows the still planet picture instead
+PASS  teensy usb                     Teensy logger on /dev/cu.usbmodem216050901 (USB 16C0:0483); port not opened
+DOCTOR: PASS (21 checks)
+```
+
 ## 1. Find the board: `ports`
 
 ```powershell

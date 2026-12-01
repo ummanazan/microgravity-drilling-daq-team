@@ -20,7 +20,7 @@ There are two kinds of files:
      - this computer's app settings (the saved data folder choice): machine_settings_file(), a small
        JSON file that stays on this machine;
      - app internals the user never needs to open (log file, the window's browser storage):
-       %LOCALAPPDATA%\\OrbitalDAQ (app_internal_dir()).
+       %LOCALAPPDATA%\\OrbitalDAQ, on a Mac ~/Library/Application Support/OrbitalDAQ (app_internal_dir()).
 
 Standard library only.
 """
@@ -65,7 +65,11 @@ def default_data_dir():
 
 
 def app_internal_dir():
-    """%LOCALAPPDATA%\\OrbitalDAQ: log file and the app window's browser storage."""
+    """%LOCALAPPDATA%\\OrbitalDAQ: log file and the app window's browser storage. On a Mac
+    ~/Library/Application Support/OrbitalDAQ, the standard place for app internals there, so they stay out of
+    the ~/OrbitalDAQ data folder the user opens."""
+    if sys.platform == 'darwin':
+        return Path.home() / 'Library' / 'Application Support' / APP_FOLDER_NAME
     return Path(os.environ.get('LOCALAPPDATA') or Path.home()) / APP_FOLDER_NAME
 
 

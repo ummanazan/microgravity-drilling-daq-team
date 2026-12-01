@@ -204,7 +204,7 @@
   if(!info.usb_available){q('usbUnavailable').textContent=info.usb_note;q('usbUnavailable').hidden=false;}
   q('saveSdConfig').hidden=!info.can_save_sd_config;
   q('saveSdConfig').onclick=saveSdConfig;
-  if(!info.can_save_sd_config)q('sdConfigNote').textContent='The sensor layout comes from DAQCONFIG.TXT at the root of the Teensy microSD card, read once at power-up. The desktop app has a Save SD config file button here; in a browser, make the file with: .venv\\Scripts\\python.exe -m tools.daqconfig generate microgravity --out DAQCONFIG.TXT, then copy it to the card root.';
+  if(!info.can_save_sd_config)q('sdConfigNote').textContent='The sensor layout comes from DAQCONFIG.TXT at the root of the Teensy microSD card, read once at power-up. The desktop app has a Save SD config file button here; in a browser, make the file with: .venv\\Scripts\\python.exe -m tools.daqconfig generate microgravity --out DAQCONFIG.TXT (on a Mac: .venv/bin/python instead of .venv\\Scripts\\python.exe), then copy it to the card root.';
   const data=await request('/api/state');for(const project of data.projects){for(const select of ['projectSelect','virtualProject']){const option=el('option',project.name);option.value=project.id;q(select).append(option);}}q('projectSelect').value='microgravity';q('virtualProject').value='microgravity';
   // Start on whichever source is already connected, else the one chosen last time (default USB).
   state.controller=await request('/api/controller');

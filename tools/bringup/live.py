@@ -14,6 +14,8 @@ import threading
 import time
 from collections import deque
 
+from tools.serial_ports import drop_tty_twins, venv_python
+
 from . import decode
 from .report import StageResult
 
@@ -42,13 +44,14 @@ def classify_port(p):
 
 
 def ports(lister=None):
-    """List serial ports and flag the Teensy. Never opens a port."""
+    """List serial ports and flag the Teensy. Never opens a port. On a Mac only the /dev/cu. device of each
+    port counts (tools/serial_ports.py), so one Teensy never shows as two."""
     res = StageResult('ports', 'serial ports (listed only, never opened)')
     try:
-        found = list((lister or _default_lister)())
+        found = drop_tty_twins((lister or _default_lister)())
     except ImportError:
         res.fail('pyserial', 'pyserial is not importable', 'the command was not run with the project Python',
-                 'Run it as .venv\\Scripts\\python.exe -m tools.bringup ports from the repo folder.')
+                 f'Run it as {venv_python()} -m tools.bringup ports from the repo folder.')
         return res
     rows = []
     for p in found:
@@ -65,7 +68,7 @@ def ports(lister=None):
     others = [r for r in rows if r['kind'] == 'teensy-other']
     if len(teensies) == 1:
         res.ok('Teensy found', f"{teensies[0]['device']} (USB {teensies[0]['usb_id']})")
-        res.next_on_pass = (f"Run: .venv\\Scripts\\python.exe -m tools.bringup listen --port {teensies[0]['device']} "
+        res.next_on_pass = (f"Run: {venv_python()} -m tools.bringup listen --port {teensies[0]['device']} "
                             '--seconds 20')
     elif len(teensies) > 1:
         res.fail('Teensy found', f"{len(teensies)} Teensy serial ports: {', '.join(r['device'] for r in teensies)}",

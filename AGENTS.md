@@ -4,7 +4,7 @@ The starting point for an AI coding assistant, or a new contributor, opening thi
 
 ## What this repository is
 
-Logger firmware for a Teensy 4.1 that records IMUs, load cells and a power sensor to its microSD card, plus the Windows host software (Orbital DAQ): a local Python server and desktop app for live viewing and review, and command-line tools for bench checks, session downloads and calibration. The microSD card is the master record; the USB stream is a live view only. It is not flight-qualified hardware, and it has not yet been validated for a full drilling test.
+Logger firmware for a Teensy 4.1 that records IMUs, load cells and a power sensor to its microSD card, plus the host software for Windows and macOS (Orbital DAQ): a local Python server and desktop app for live viewing and review, and command-line tools for bench checks, session downloads and calibration. The microSD card is the master record; the USB stream is a live view only. It is not flight-qualified hardware, and it has not yet been validated for a full drilling test.
 
 ## Read first
 
@@ -18,7 +18,7 @@ Logger firmware for a Teensy 4.1 that records IMUs, load cells and a power senso
 
 ## Setup and the commands that matter
 
-Windows only today: the pinned package set in `requirements-lock.txt` is Windows and Python 3.13 only. Commands run in PowerShell from the project folder.
+Windows and macOS, Python 3.13 on both. Windows installs `requirements-lock.txt` and runs commands in PowerShell; macOS installs `requirements-lock-macos.txt` and runs them in Terminal (see "On a Mac" below). Compiling and flashing the firmware are Windows-only for now.
 
 - Clone into a folder path of 56 characters or fewer. The Teensy compiler cannot open its own header files past the Windows 260-character path limit, and it reaches them through a 203-character tail below the project folder. The app itself works from any folder; `Setup.cmd` and the doctor check the length.
 - Run `Setup.cmd` once. It creates `.venv`, installs the pinned, hash-checked packages, asks whether to set up the firmware tools (inside the project folder, in `.tools\`) and ends by running the doctor. Running it again changes nothing.
@@ -31,14 +31,22 @@ Windows only today: the pinned package set in `requirements-lock.txt` is Windows
 | Compile the firmware (compile only, nothing is uploaded) | `.venv\Scripts\python.exe tools\compile_teensy_logger.py` | the last line reports `status=compiled` |
 | Open the app | double-click `Launch DAQ.cmd` | a window titled "Orbital DAQ" with Connect, Checks, Live and Review tabs |
 
-The app works without hardware: in the Connect tab choose **Virtual rig (simulation)**. Tests and the rehearsal run on the PC only and cannot prove anything about the board.
+The app works without hardware: in the Connect tab choose **Virtual rig (simulation)**. Tests and the rehearsal run on the computer only and cannot prove anything about the board.
+
+### On a Mac
+
+- Install Python 3.13 from <https://www.python.org/downloads/> (macOS universal2 installer). Setup uses it by its install path, so an older `python3` from Apple, Homebrew or conda does not matter.
+- Clone anywhere (no folder length limit on macOS), then double-click `Setup.command`, or run `./Setup.command` in Terminal from the folder. It creates `.venv`, installs `requirements-lock-macos.txt` with hash checks, notes that the firmware tools are Windows-only, and ends with the doctor. If macOS refuses to open it because the folder came from a browser download, right-click it and choose Open once, or run `xattr -dr com.apple.quarantine <project folder>`; a `git clone` is not affected.
+- Open the app with `Launch DAQ.command` (a Terminal window shows its log; closing the app window stops it).
+- The commands in the table become `.venv/bin/python -m tools.doctor`, `.venv/bin/python -m unittest discover -s tests` and `.venv/bin/python tools/rehearse.py`; on a Mac the doctor's firmware and folder-path lines are INFO, the flash-tool tests are skipped, and the flash script refuses. The Teensy's port is `/dev/cu.usbmodem...` (from `.venv/bin/python -m tools.bringup ports`), not `COM4`.
+- Compile and flash on Windows; everything else (checks, live view, review, session downloads, calibration tools) works on the Mac.
 
 ## Rules for an assistant
 
 - Never upload or flash firmware, open the Teensy's serial port or send commands to a connected board unless the person at the kit explicitly asks. One person is on the kit at a time, and whoever has it is the only person who wires, flashes or handles the microSD card. Safe without the board: the doctor, `tools.bringup ports` (never opens a port), `tools\flash_teensy_logger.py --variant <build>` without `--i-have-the-board` (only prints the plan), the compile script, the tests and the rehearsal.
 - Flash firmware only on USB power with no motor driver connected (team rule, 2026-11-15). Flashing is never done from the app.
 - Motor, step, direction and enable outputs need a separate team approval before any code drives them or anything is wired to them. The firmware drives none of them today.
-- Never commit sessions, recordings, bring-up results, calibration tables or files, `.env`, or anything from `%USERPROFILE%\OrbitalDAQ*`. They live outside the repository on purpose.
+- Never commit sessions, recordings, bring-up results, calibration tables or files, `.env`, or anything from `%USERPROFILE%\OrbitalDAQ*` (`~/OrbitalDAQ*` on a Mac). They live outside the repository on purpose.
 - Logging never depends on the PC: the Teensy logs from power-up to power-off, and if the PC disconnects, logging continues. No command can stop or pause logging.
 - The PC may send only the allowlisted card commands: `sessions`, `files`, `read`, `crc`, `put_config` and `cancel`. No command can flash firmware, delete a file or drive an output, and the PC never sends motor, flash or delete commands over USB.
 - SYNTHETIC means generated data, never a measurement, and it is labelled in every file and screen. REAL or LIVE means measured. Keep the label on anything simulated.
@@ -59,7 +67,7 @@ git restore docs/firmware-logger-build.json
 
 ## Where things live
 
-The folder map in the [README](README.md#folder-map) lists every folder. In short: the logger firmware is in `firmware/orbital_daq_logger/`, the command-line tools in `tools/`, the app's pages in `web/`, the unit tests in `tests/` and the documents in `docs/`. Recordings, sessions, bring-up results and calibration files go outside the repository, under `C:\Users\<you>\` (see "Where files go" in the README).
+The folder map in the [README](README.md#folder-map) lists every folder. In short: the logger firmware is in `firmware/orbital_daq_logger/`, the command-line tools in `tools/`, the app's pages in `web/`, the unit tests in `tests/` and the documents in `docs/`. Recordings, sessions, bring-up results and calibration files go outside the repository, under `C:\Users\<you>\` (`~/` on a Mac; see "Where files go" in the README).
 
 ## Reporting a FAIL
 

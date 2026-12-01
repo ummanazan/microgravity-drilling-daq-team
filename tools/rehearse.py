@@ -224,6 +224,8 @@ class Rehearsal:
                         builder=lambda v: calls.append(('build', v)), input_fn=lambda prompt: calls.append(prompt))
         text = out.getvalue()
         ok = rc == flash.EXIT_REFUSED and not calls and 'REFUSED' in text
+        if ok and sys.platform != 'win32':     # the flash script refuses outright off Windows (toolchain is Windows-only)
+            return ok, 'refused (flashing runs on Windows only for now); nothing compiled, copied or run'
         return ok, 'refused without --i-have-the-board; nothing compiled, copied or run' if ok else text[-300:]
 
     # -- 7. card commands (orbital-cmd/2, firmware 0.4.1) against the fake logger, through the app's connection path

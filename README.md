@@ -43,6 +43,24 @@ A single-file `OrbitalDAQ.exe` is optional. The `dist\` folder is not in Git, so
 
 Then work through [docs/BENCH_GUIDE.md](docs/BENCH_GUIDE.md) before touching the kit.
 
+## On a Mac
+
+The host software (sensor checks, live view, review, session downloads and the calibration tools) also runs on macOS, on Apple silicon or Intel. Compiling and flashing the Teensy stay on Windows for now: the pinned firmware toolchain is the Windows build, so flash on a Windows PC and then use the Mac for everything else.
+
+1. Install **Python 3.13** from <https://www.python.org/downloads/> (the macOS 64-bit universal2 installer; the default options are fine). Setup looks for exactly this one, at `/Library/Frameworks/Python.framework/Versions/3.13/bin/python3`, before any `python3.13` on the PATH, so an older `python3` from Apple, Homebrew or conda does not get in the way.
+2. Clone the repository anywhere (`git` comes with the Xcode Command Line Tools; macOS offers to install them the first time you type `git`). The folder length limit is a Windows compiler limit and does not apply here.
+
+   ```sh
+   git clone <repository URL> ~/dev/microgravity-drilling-daq
+   ```
+
+3. Double-click **`Setup.command`** in that folder (or run `./Setup.command` in Terminal from the folder). It creates `.venv`, installs the pinned, hash-checked packages from `requirements-lock-macos.txt` (pyserial and the desktop window, pywebview with its Cocoa/WebKit bridge), says once that the firmware tools are Windows-only, and ends with the doctor. The last line should be `DOCTOR: PASS (n checks)`; on a Mac the `arduino-cli`, `teensy core` and `folder path` lines are INFO. Running it again changes nothing.
+4. Open the app: double-click **`Launch DAQ.command`**. A Terminal window opens with the app's log, then the "Orbital DAQ" window with the same four tabs. Closing the app window stops everything. If the native window cannot start, the app opens in the default browser instead.
+
+If macOS refuses to open a `.command` file ("cannot be opened because it is from an unidentified developer"), the folder was downloaded through a browser rather than cloned, and macOS marked it as quarantined. Either right-click the file, choose **Open** and confirm once, or clear the mark for the whole folder in Terminal: `xattr -dr com.apple.quarantine <project folder>` (it removes only that download mark). A clone made with `git` is not marked.
+
+On a Mac the commands below use `.venv/bin/python` instead of `.venv\Scripts\python.exe`, forward slashes in paths, and the Teensy's port is `/dev/cu.usbmodem...` instead of `COM4` (`ports` prints the exact name; each USB serial device also appears as `/dev/tty.usbmodem...`, which the tools ignore). For example: `.venv/bin/python -m tools.bringup listen --port /dev/cu.usbmodem123456701 --seconds 20`.
+
 ## How it works
 
 ```mermaid
@@ -82,7 +100,7 @@ The logger firmware comes in four builds of the same source. Flash with `.venv\S
 
 ## Everyday tasks
 
-All commands run in PowerShell from the project folder. `COM4` and the session names are examples; `ports` prints the real COM name.
+All commands run in PowerShell from the project folder. `COM4` and the session names are examples; `ports` prints the real COM name. On a Mac, see [On a Mac](#on-a-mac) for the equivalent spelling (Terminal, `.venv/bin/python`, `/dev/cu.usbmodem...`); the flash command is Windows-only.
 
 | Task | Command | Details |
 |---|---|---|
@@ -112,14 +130,17 @@ Close the app's USB connection before running `listen` or `tools.daqlink` from P
 | Calibration tables and files | `C:\Users\<you>\OrbitalDAQ-cal`, named with date and channel (team convention; nothing enforces it) |
 | App log and window settings | `%LOCALAPPDATA%\OrbitalDAQ` |
 
+On a Mac the same folders sit in your home folder (`~/OrbitalDAQ/runs`, `~/OrbitalDAQ/sessions`, `~/OrbitalDAQ-bringup`, `~/OrbitalDAQ-cal`), and the app's window settings and saved data-folder choice are in `~/Library/Application Support/OrbitalDAQ`.
+
 None of these are inside the repository, so test data never ends up in Git; never commit sessions, results or calibration files. `.env.example` lists optional settings such as `DAQ_DATA_DIR` and `DAQ_PORT` (default 8767).
 
 ## Folder map
 
 | Path | Contents |
 |---|---|
-| `Setup.cmd`, `Launch DAQ.cmd` | one-time setup, and the app launcher |
-| `requirements-lock.txt`, `requirements.txt` | pinned packages with hashes (used by setup); the server's own minimum (pyserial) |
+| `Setup.cmd`, `Launch DAQ.cmd` | one-time setup, and the app launcher (Windows) |
+| `Setup.command`, `Launch DAQ.command` | the same two on a Mac |
+| `requirements-lock.txt`, `requirements-lock-macos.txt`, `requirements.txt` | pinned packages with hashes for Windows and for macOS (used by setup); the server's own minimum (pyserial) |
 | `portable_server.py` | local HTTP server for the app, loopback only (port 8767) |
 | `serial_acquisition.py`, `daq_protocol.py`, `controller_registry.py` | USB reader, stream validation, and the choice between USB device and virtual rig |
 | `portable_daq.py`, `media_store.py` | run storage, replay, CSV import and export; video clips attached to runs |

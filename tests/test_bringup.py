@@ -522,6 +522,22 @@ class CliTests(Temp):
 HEX = ':020000040000FA\n:0400000001020304F2\n:00000001FF\n'
 
 
+class FlashOffWindowsTests(unittest.TestCase):
+    def test_flash_script_refuses_off_windows_and_runs_nothing(self):
+        calls = []
+        out = io.StringIO()
+        with mock.patch.object(flash, 'sys', SimpleNamespace(platform='darwin')), \
+                mock.patch.object(flash, 'core_paths', side_effect=AssertionError('toolchain looked up')):
+            rc = flash.main(['--variant', 'synth', '--i-have-the-board'], runner=lambda *a, **k: calls.append(a),
+                            builder=calls.append, input_fn=calls.append, say=lambda s: out.write(s + '\n'))
+        self.assertEqual(rc, flash.EXIT_REFUSED)
+        self.assertEqual(calls, [])
+        self.assertIn('REFUSED', out.getvalue())
+        self.assertIn('Windows PC', out.getvalue())
+
+
+@unittest.skipUnless(sys.platform == 'win32', 'uses the Teensy core installed in .tools/arduino, which only Windows '
+                                              'sets up (compiling and flashing stay on Windows for now)')
 class FlashTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

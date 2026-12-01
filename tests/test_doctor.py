@@ -20,9 +20,21 @@ if str(ROOT) not in sys.path:
 
 from tools import doctor  # noqa: E402
 from tools import setup_firmware_tools as firmware  # noqa: E402
+from tools import setup_workspace as setup  # noqa: E402
 from tools.lock_requirements import parse_lock  # noqa: E402
 
-PINS = parse_lock((ROOT / 'requirements-lock.txt').read_text(encoding='utf-8'))
+# The lock of the system running the tests (requirements-lock-macos.txt on a Mac), as the doctor reads it.
+PINS = parse_lock(setup.LOCK.read_text(encoding='utf-8'))
+
+
+class AsOnWindows:
+    """Mixin: run the firmware-toolchain and folder-path checks as on Windows, the only system the pinned
+    toolchain runs on, so these tests check the same logic on every machine."""
+
+    def setUp(self):
+        patcher = mock.patch.object(setup, 'firmware_supported', return_value=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
 
 def probe(version=(3, 13, 9), packages=None, ports=(), ports_error=None):
@@ -103,12 +115,12 @@ class PythonAndVenvTests(unittest.TestCase):
                 return done(json.dumps([[3, 13, 9], 'C:/Python313/python.exe']))
             row = doctor.check_python(Path(folder), run13)
             self.assertEqual(row.status, 'PASS')
-            self.assertIn('py -3.13', row.detail)
+            self.assertIn(' '.join(setup.python_candidates()[0]), row.detail)   # py -3.13 on Windows
 
     def test_venv_states(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            self.assertIn('Setup.cmd', doctor.check_venv(None, root).fix)
+            self.assertIn(setup.SETUP, doctor.check_venv(None, root).fix)      # Setup.cmd or Setup.command
             (root / '.venv').mkdir()
             self.assertIn('--recreate-venv', doctor.check_venv(None, root).fix)
             self.assertEqual(doctor.check_venv(probe((3, 12, 0)), root).status, 'FAIL')
@@ -132,7 +144,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(rows['pkg pyserial'].status, 'FAIL')
         self.assertIn('3.4 installed, lock says 3.5', rows['pkg pyserial'].detail)
         self.assertIn('not installed', rows['pkg pywebview'].detail)
-        self.assertEqual(rows['pkg pywebview'].fix, 'run Setup.cmd')
+        self.assertEqual(rows['pkg pywebview'].fix, f'run {setup.SETUP}')
         self.assertEqual(rows['pkg extras'].status, 'INFO')
         self.assertIn('pytest', rows['pkg extras'].detail)
         self.assertNotIn('pip', rows['pkg extras'].detail.split(': ', 1)[1].split(', '))
@@ -162,11 +174,32 @@ class WindowTests(unittest.TestCase):
             self.assertEqual(doctor.check_window(probe(), root, None, 'linux').status, 'INFO')
 
     def test_probe_never_creates_a_window(self):
-        self.assertNotIn('create_window', doctor.WINDOW_PROBE)
-        self.assertNotIn('start(', doctor.WINDOW_PROBE)
+        for probe_code in (doctor.WINDOW_PROBE, doctor.MAC_WINDOW_PROBE):
+            self.assertNotIn('create_window', probe_code)
+            self.assertNotIn('start(', probe_code)
+
+    def test_mac_uses_the_cocoa_backend(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            calls = []
+
+            def run(cmd, **kw):
+                calls.append(cmd)
+                return done('RENDERER:wkwebview\n')
+            ok = doctor.check_window(probe(), root, run, 'darwin')
+            self.assertEqual(ok.status, 'PASS')
+            self.assertIn('WKWebView', ok.detail)
+            self.assertIn('from webview.platforms import cocoa', calls[0][-1])
+            broken = doctor.check_window(probe(), root, lambda *a, **k: done('', "ModuleNotFoundError: No module named 'objc'", 1),
+                                         'darwin')
+            self.assertEqual(broken.status, 'FAIL')
+            self.assertIn("No module named 'objc'", broken.detail)
+            self.assertIn('Setup.command', broken.fix)
+            self.assertIn('browser', broken.fix)
+            self.assertEqual(doctor.check_window(None, root, None, 'darwin').status, 'FAIL')
 
 
-class FirmwareTests(unittest.TestCase):
+class FirmwareTests(AsOnWindows, unittest.TestCase):
     def tools(self, folder, exe=b'fake-cli', core=True, compiler=True, config=True):
         tools = Path(folder) / 'arduino'
         paths = firmware.layout(tools)
@@ -190,6 +223,18 @@ class FirmwareTests(unittest.TestCase):
             rows = doctor.check_firmware(Path(folder) / 'arduino', run=None)
         self.assertEqual([r.status for r in rows], ['INFO', 'INFO'])
         self.assertIn('Setup.cmd --firmware', rows[0].detail)
+
+    def test_mac_reports_firmware_as_windows_only(self):
+        long = Path('/' + 'x' * firmware.MAX_ROOT_CHARS)
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(setup, 'firmware_supported', side_effect=lambda p=None: p == 'win32'):
+            tools = self.tools(folder)                          # even a toolchain folder is not used on a Mac
+            rows = doctor.check_firmware(tools, run=None, platform='darwin')
+            row = doctor.check_folder_path(long, tools, platform='darwin')
+        self.assertEqual([r.status for r in rows], ['INFO', 'INFO'])
+        self.assertIn('Windows only for now', rows[0].detail)
+        self.assertEqual(row.status, 'INFO')
+        self.assertIn('only matters for compiling firmware on Windows', row.detail)
 
     def test_pinned_toolchain_passes(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -229,7 +274,7 @@ class FirmwareTests(unittest.TestCase):
         self.assertIn('compiler', row.detail)
 
 
-class FolderVideoUsbTests(unittest.TestCase):
+class FolderVideoUsbTests(AsOnWindows, unittest.TestCase):
     def test_data_folder(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertEqual(doctor.check_data_folder(Path(folder), 'saved').status, 'PASS')
@@ -292,6 +337,32 @@ class FolderVideoUsbTests(unittest.TestCase):
         self.assertEqual(names[:2], ['python', '.venv'])
         self.assertEqual(names[-5:], ['teensy core', 'folder path', 'data folder', 'videos', 'teensy usb'])
         self.assertTrue(doctor.summary(checks).startswith('DOCTOR: FAIL'))
+
+    def test_run_checks_on_a_mac_reads_the_macos_lock_and_passes_without_firmware_tools(self):
+        mac_pins = parse_lock(setup.lock_for('darwin').read_text(encoding='utf-8'))
+        mac_probe = probe(packages=dict(mac_pins))
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'requirements-lock-macos.txt').write_bytes(setup.lock_for('darwin').read_bytes())
+
+            def run(cmd, **kw):
+                if setup.PROBE in cmd:
+                    return done('PROBE:' + json.dumps(mac_probe) + '\n')
+                if doctor.MAC_WINDOW_PROBE in cmd:
+                    return done('RENDERER:wkwebview\n')
+                raise AssertionError(f'unexpected command {cmd}')
+            with mock.patch.object(setup, 'probe_venv', return_value=mac_probe), \
+                    mock.patch.object(setup, 'firmware_supported', side_effect=lambda p=None: p == 'win32'), \
+                    mock.patch.object(doctor, 'check_python', return_value=doctor.Check('python', 'PASS', '3.13.9')), \
+                    mock.patch.object(doctor, 'check_venv', return_value=doctor.Check('.venv', 'PASS', '3.13.9')):
+                checks = doctor.run_checks(root, run, 'darwin', folder=root, source='default')
+        rows = {c.name: c for c in checks}
+        self.assertIn('pkg pyobjc-framework-WebKit', rows)
+        self.assertNotIn('pkg pythonnet', rows)
+        self.assertEqual(rows['window'].status, 'PASS')
+        self.assertEqual((rows['arduino-cli'].status, rows['teensy core'].status, rows['folder path'].status),
+                         ('INFO', 'INFO', 'INFO'))
+        self.assertEqual(doctor.summary(checks), f'DOCTOR: PASS ({len(checks)} checks)')
 
 
 if __name__ == '__main__':

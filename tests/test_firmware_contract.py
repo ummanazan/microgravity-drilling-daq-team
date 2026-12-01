@@ -427,7 +427,7 @@ class LoggerFirmwareContractTests(unittest.TestCase):
             self.assertEqual(b['warnings_own_files'],[],b['variant'])
         current={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest()
                  for p in sorted(FW.iterdir()) if p.is_file()}
-        recorded={Path(f['path']).as_posix():f['sha256'] for f in receipt['source_files']}
+        recorded={f['path'].replace('\\','/'):f['sha256'] for f in receipt['source_files']}  # written on Windows
         self.assertEqual(recorded,{Path(k).as_posix():v for k,v in current.items()},
                          'firmware changed since the last compile; rerun tools/compile_teensy_logger.py')
 

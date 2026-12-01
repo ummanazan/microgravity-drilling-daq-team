@@ -1,22 +1,26 @@
 """Orbital DAQ desktop app: one process, one window.
 
 OrbitalDAQ.exe runs this file, and so does Launch DAQ.cmd (with the project .venv's pythonw.exe, which
-has no console window), so both behave the same. Steps:
+has no console window), so both behave the same. On a Mac, Launch DAQ.command runs it with the project
+.venv's python (its Terminal window shows the log). Steps:
 
   1. Read the settings (daq_settings.py): port 8767 and the data folder. The data folder is
      DAQ_DATA_DIR (environment or .env) if set, else the folder picked with Settings > Change data
-     folder (remembered on this computer), else C:\\Users\\<name>\\OrbitalDAQ\\runs.
+     folder (remembered on this computer), else C:\\Users\\<name>\\OrbitalDAQ\\runs (~/OrbitalDAQ/runs on a
+     Mac).
   2. Ask 127.0.0.1:<port> what is already there:
        free     -> start the local DAQ server inside this process, in a background thread;
        running  -> Orbital DAQ is already open (a second double-click): only open another window;
        other    -> some other program holds the port: show a message box and stop.
   3. Open the window on http://127.0.0.1:<port>/ (the app shell with tabs Connect, Checks, Live,
      Review):
-       - normally a native pywebview window (Microsoft Edge WebView2 inside a Windows form). It
-         blocks until the user closes it, and the close is the signal to shut down;
+       - normally a native pywebview window (Microsoft Edge WebView2 inside a Windows form; on a Mac,
+         WebKit's WKWebView inside a Cocoa window). It blocks until the user closes it, and the close
+         is the signal to shut down;
        - if pywebview cannot start (for example the WebView2 runtime is missing), the slice 1
-         fallback: an Edge app-mode window (or the default browser). That window cannot tell us it
-         closed, so the server's heartbeat watchdog stops it about 15 s after the heartbeats stop.
+         fallback: an Edge app-mode window on Windows, otherwise the default browser (Safari or
+         whatever the Mac uses). That window cannot tell us it closed, so the server's heartbeat
+         watchdog stops it about 15 s after the heartbeats stop.
   4. Shut down cleanly: finalize any recording exactly as the Stop button does, stop the server,
      close the run store and any serial port, then exit. If another app window still sends heartbeats
      (a second double-click opened one), the server keeps running for it and stops about 15 s after
@@ -25,10 +29,10 @@ has no console window), so both behave the same. Steps:
 Where things live (tools/app/paths.py): bundled read-only files in the repo folder or the .exe's
 temporary unpack folder; recorded runs in the data folder above; this app's log file, the window's
 browser storage (skin and effects settings) and settings.json (the saved data folder choice) in
-%LOCALAPPDATA%\\OrbitalDAQ.
+%LOCALAPPDATA%\\OrbitalDAQ (on a Mac ~/Library/Application Support/OrbitalDAQ).
 
 The server never opens windows, dialogs or other programs itself. This file hands it three small
-functions instead: folder_opener (Settings > Open data folder shows the folder in Explorer),
+functions instead: folder_opener (Settings > Open data folder shows the folder in Explorer, or Finder),
 folder_picker (Settings > Change data folder shows a native folder dialog in the app window) and
 file_saver (Connect > Save SD config file shows a native Save dialog for DAQCONFIG.TXT).
 """
@@ -53,7 +57,7 @@ from daq_settings import load_settings  # noqa: E402  (needs ROOT on sys.path fi
 from tools.app.paths import app_internal_dir, default_data_dir, resource_root  # noqa: E402
 
 APP_TITLE = 'Orbital DAQ'
-APP_DATA = app_internal_dir()                    # %LOCALAPPDATA%\OrbitalDAQ
+APP_DATA = app_internal_dir()                    # %LOCALAPPDATA%\OrbitalDAQ (Mac: ~/Library/Application Support/...)
 LOG_FILE = APP_DATA / 'app.log'                  # what print() and errors write when there is no console
 WEBVIEW_STORAGE = APP_DATA / 'webview'           # browser storage of the pywebview window (localStorage)
 WINDOW_PROFILE = APP_DATA / 'window-profile'     # Edge profile used only by the fallback window
@@ -73,8 +77,14 @@ _LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 def port_is_free(port):
     """True if nothing holds 127.0.0.1:<port>. Trying to bind is instant, whereas Windows takes about
-    2 s to refuse a connection to a closed loopback port."""
+    2 s to refuse a connection to a closed loopback port.
+    On macOS and Linux a port the app just closed stays in TIME_WAIT for up to a minute and a plain bind is
+    refused, although the server itself can bind it again (http.server sets SO_REUSEADDR). The probe sets
+    SO_REUSEADDR there too, so relaunching right after closing works; a port with a live listener still
+    counts as taken. Windows is left as it was (its SO_REUSEADDR would also allow binding over a listener)."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if os.name != 'nt':
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind(('127.0.0.1', port))
         except OSError:
@@ -104,6 +114,13 @@ def open_in_explorer(folder):
     """Show one folder in Windows Explorer. The server calls this only for its own data folder
     (Settings > Open data folder); it checks the path before calling."""
     os.startfile(str(folder))
+
+
+def open_in_finder(folder):
+    """macOS twin of open_in_explorer: `open <folder>` shows the folder in a Finder window. The path is one
+    argument (no shell), and the server checks it before calling."""
+    subprocess.Popen(['open', str(folder)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
 
 
 def make_folder_picker(window):
@@ -144,6 +161,8 @@ def start_server(settings):
     server = build_server(settings.data_dir, settings.port, settings=settings, fallback_data_dir=fallback)
     if hasattr(os, 'startfile'):                 # Windows only
         server.folder_opener = open_in_explorer
+    elif sys.platform == 'darwin':               # macOS: Finder
+        server.folder_opener = open_in_finder
     thread = threading.Thread(target=server.serve_forever, name='daq-server', daemon=True)
     thread.start()
     print(f'Orbital DAQ server at http://127.0.0.1:{server.server_port}/, data folder {server.store.root}', flush=True)
@@ -193,7 +212,10 @@ def shutdown_after_window_closed(server, thread, wait_s=OTHER_WINDOW_WAIT_S, wat
 # The window
 
 def screen_size():
-    """Usable screen size in points (Windows only), or None if it cannot be read."""
+    """Usable screen size in points (Windows; on a Mac the main screen without the menu bar and Dock), or
+    None if it cannot be read."""
+    if sys.platform == 'darwin':
+        return mac_screen_size()
     if os.name != 'nt':
         return None
     try:
@@ -202,6 +224,17 @@ def screen_size():
         width, height = metrics(16), metrics(17)   # SM_CXFULLSCREEN, SM_CYFULLSCREEN (above the taskbar)
         return (width, height) if width > 0 and height > 0 else None
     except (AttributeError, OSError):
+        return None
+
+
+def mac_screen_size():
+    """The main screen's visible frame in points (AppKit through pyobjc, installed with pywebview), or None."""
+    try:
+        from AppKit import NSScreen
+        frame = NSScreen.mainScreen().visibleFrame()
+        width, height = int(frame.size.width), int(frame.size.height)
+        return (width, height) if width > 0 and height > 0 else None
+    except Exception:                             # no pyobjc, or no screen (for example over SSH)
         return None
 
 
@@ -216,11 +249,15 @@ def window_size(screen):
 
 
 def webview2_available():
-    """True if pywebview is installed and will use Microsoft Edge WebView2. Without the WebView2
-    runtime pywebview would fall back to the old Internet Explorer engine, which cannot show this app,
-    so in that case the Edge app-mode window is used instead."""
+    """True if pywebview is installed and can show this app natively. On Windows it must use Microsoft Edge
+    WebView2: without the WebView2 runtime pywebview would fall back to the old Internet Explorer engine,
+    which cannot show this app, so in that case the Edge app-mode window is used instead. On a Mac its Cocoa
+    backend (WKWebView, through pyobjc) must load; otherwise the default browser is used."""
     try:
         import webview  # noqa: F401
+        if sys.platform == 'darwin':
+            from webview.platforms import cocoa  # noqa: F401  (pyobjc's AppKit and WebKit)
+            return True
         if os.name != 'nt':
             return True
         from webview.platforms import winforms
@@ -250,8 +287,11 @@ def open_webview_window(url, server=None):
             server.folder_picker = make_folder_picker(window)
             server.file_saver = make_file_saver(window)
         # private_mode=False plus a fixed storage_path keeps localStorage (skin, effects) between runs.
-        webview.start(private_mode=False, storage_path=str(WEBVIEW_STORAGE), debug=False,
-                      icon=str(ICON) if ICON.is_file() else None)
+        options = dict(private_mode=False, storage_path=str(WEBVIEW_STORAGE), debug=False,
+                       icon=str(ICON) if ICON.is_file() else None)
+        if sys.platform == 'darwin':
+            options['gui'] = 'cocoa'         # WKWebView; never another toolkit (none is installed anyway)
+        webview.start(**options)
     except Exception as error:
         print(f'pywebview window failed: {type(error).__name__}: {error}', flush=True)
         if server is not None:
@@ -262,6 +302,9 @@ def open_webview_window(url, server=None):
 
 
 def find_edge():
+    """Microsoft Edge's msedge.exe on Windows; None elsewhere (a Mac uses the default browser)."""
+    if os.name != 'nt':
+        return None
     return next((path for path in EDGE_CANDIDATES if path.is_file()), None)
 
 
@@ -272,7 +315,7 @@ def open_edge_window(url):
     sync its extensions, which then open their own tabs and keep Edge running in the background after
     the window closes, so extensions, sync and background mode are switched off for this window.
     The three --disable-background... switches keep the 2 s heartbeat steady while the window is
-    minimized. Without Edge, the default browser opens the same page."""
+    minimized. Without Edge (and always on a Mac), the default browser opens the same page."""
     edge = find_edge()
     if edge:
         subprocess.Popen([str(edge), f'--app={url}', f'--user-data-dir={WINDOW_PROFILE}',
@@ -302,7 +345,8 @@ def open_window(url, server=None):
 # Messages and logging (there is no console window)
 
 def show_message(text):
-    """Problems are shown in a Windows message box, because there is no console."""
+    """Problems are shown in a Windows message box, because there is no console. On a Mac the text goes to
+    the Terminal window that Launch DAQ.command opened."""
     print(text, flush=True)
     if os.name == 'nt':
         import ctypes

@@ -1,19 +1,20 @@
 """Workspace doctor: is this computer ready to run, test and build Orbital DAQ? One line per check.
 
 Run from the repo folder:
-  .venv\\Scripts\\python.exe -m tools.doctor [--json]
+  .venv\\Scripts\\python.exe -m tools.doctor [--json]       (Windows)
+  .venv/bin/python -m tools.doctor [--json]                (macOS)
 It uses only the standard library, so any Python 3 can run it when the .venv is missing or broken:
-  py -3 -m tools.doctor
+  py -3 -m tools.doctor   (Windows)      python3 -m tools.doctor   (macOS)
 
 Each line is PASS, FAIL or INFO, then the check name and what was found. A FAIL line is followed by
 one `fix:` line. INFO is never a failure (an optional part that is not set up, or the Teensy not
 plugged in). The last line is `DOCTOR: PASS (n checks)` or `DOCTOR: FAIL (k failed)`; the exit code
 is 0 or 1. docs/READING_THE_CHECKS.md explains every line.
 
-What it touches: it runs .venv\\Scripts\\python.exe (to read its version, its packages and the
-serial port list, and to load the window backend without opening a window) and
-`arduino-cli version`. The data-folder check creates and deletes one empty temporary file in that
-folder. Serial ports are listed, never opened. Nothing is installed or changed.
+What it touches: it runs the .venv Python (to read its version, its packages and the serial port
+list, and to load the window backend without opening a window: Edge WebView2 through pythonnet on
+Windows, WebKit through pyobjc on macOS) and, on Windows, `arduino-cli version`. The data-folder
+check creates and deletes one empty temporary file in that folder. Serial ports are listed, never opened. Nothing is installed or changed.
 """
 import argparse
 import json
@@ -36,6 +37,10 @@ WEBVIEW2_URL = 'https://developer.microsoft.com/microsoft-edge/webview2/'
 VIDEOS = ('moon.webm', 'mars.webm', 'space.webm', 'earth.webm')
 WINDOW_PROBE = ('from webview.platforms import winforms\n'
                 'print("RENDERER:" + str(getattr(winforms, "renderer", None)))\n')
+# macOS: pywebview's Cocoa backend (WKWebView through pyobjc). Importing it loads AppKit and WebKit and creates
+# the application object, but opens no window.
+MAC_WINDOW_PROBE = ('from webview.platforms import cocoa\n'
+                    'print("RENDERER:" + str(getattr(cocoa, "renderer", None)))\n')
 PASS, FAIL, INFO = 'PASS', 'FAIL', 'INFO'
 
 
@@ -51,9 +56,9 @@ def _version(parts):
 
 
 def check_python(root=ROOT, run=subprocess.run):
-    """The base Python 3.13 the .venv is built on (from .venv/pyvenv.cfg), or one Setup.cmd would find."""
+    """The base Python 3.13 the .venv is built on (from .venv/pyvenv.cfg), or one setup would find."""
     want = _version(setup.PYTHON_VERSION)
-    fix = f'install Python {want} (64-bit) from {setup.PYTHON_URL}, then run Setup.cmd again'
+    fix = f'install Python {want} (64-bit) from {setup.PYTHON_URL}, then run {setup.SETUP} again'
     cfg = setup.read_pyvenv_cfg(Path(root) / '.venv')
     if cfg.get('home'):
         home = Path(cfg['home'])
@@ -63,26 +68,27 @@ def check_python(root=ROOT, run=subprocess.run):
             return Check('python', FAIL, f'the .venv was built on {home}, which no longer has Python', fix)
         if not version.startswith(want + '.'):
             return Check('python', FAIL, f'the .venv was built on Python {version or "unknown"}, need {want}',
-                         'run Setup.cmd --recreate-venv with Python ' + want + ' installed')
+                         f'run {setup.SETUP} --recreate-venv with Python {want} installed')
         return Check('python', PASS, f'Python {version} ({home})')
     cmd, version, exe, others = setup.find_python(run)
     if cmd:
         return Check('python', PASS, f'Python {_version(version)} ({exe}), found with: {" ".join(cmd)}')
     seen = f'; found only {", ".join(others)}' if others else ''
-    return Check('python', FAIL, f'no Python {want} found (py -{want} or python){seen}', fix)
+    tried = ' or '.join(' '.join(c) for c in setup.python_candidates())
+    return Check('python', FAIL, f'no Python {want} found ({tried}){seen}', fix)
 
 
 def check_venv(probe, root=ROOT):
     venv = Path(root) / '.venv'
     py = setup.venv_python(venv)
     if not venv.exists():
-        return Check('.venv', FAIL, f'{venv} does not exist', 'run Setup.cmd (it creates the .venv)')
+        return Check('.venv', FAIL, f'{venv} does not exist', f'run {setup.SETUP} (it creates the .venv)')
     if probe is None:
-        return Check('.venv', FAIL, f'{py} is missing or does not run', 'run Setup.cmd --recreate-venv')
+        return Check('.venv', FAIL, f'{py} is missing or does not run', f'run {setup.SETUP} --recreate-venv')
     version = tuple(probe['version'])
     if version[:2] != setup.PYTHON_VERSION:
         return Check('.venv', FAIL, f'Python {_version(version)}, need {_version(setup.PYTHON_VERSION)}',
-                     'run Setup.cmd --recreate-venv')
+                     f'run {setup.SETUP} --recreate-venv')
     return Check('.venv', PASS, f'Python {_version(version)} ({py})')
 
 
@@ -95,7 +101,7 @@ def check_packages(probe, lock=None):
         return [Check('packages', FAIL, f'cannot read {lock.name}: {error}', 'restore the file from Git (git checkout)')]
     if probe is None:
         return [Check('packages', FAIL, f'cannot check {len(pins)} pinned packages: the .venv does not run',
-                      'run Setup.cmd (fix the .venv line first)')]
+                      f'run {setup.SETUP} (fix the .venv line first)')]
     wrong, extras = setup.compare_packages(pins, probe['packages'])
     bad = {setup.normalize(n): have for n, _, have in wrong}
     rows = []
@@ -104,18 +110,21 @@ def check_packages(probe, lock=None):
         if key not in bad:
             rows.append(Check(f'pkg {name}', PASS, version))
         elif bad[key] is None:
-            rows.append(Check(f'pkg {name}', FAIL, f'not installed (lock: {version})', 'run Setup.cmd'))
+            rows.append(Check(f'pkg {name}', FAIL, f'not installed (lock: {version})', f'run {setup.SETUP}'))
         else:
-            rows.append(Check(f'pkg {name}', FAIL, f'{bad[key]} installed, lock says {version}', 'run Setup.cmd'))
+            rows.append(Check(f'pkg {name}', FAIL, f'{bad[key]} installed, lock says {version}', f'run {setup.SETUP}'))
     if extras:
         rows.append(Check('pkg extras', INFO, 'installed but not in the lock (harmless): ' + ', '.join(extras)))
     return rows
 
 
 def check_window(probe, root=ROOT, run=subprocess.run, platform=sys.platform):
-    """pywebview loads its Windows backend and picks Edge WebView2 (no window is opened)."""
+    """pywebview loads its native backend (no window is opened): on Windows the Windows Forms backend must pick
+    Edge WebView2; on macOS the Cocoa backend (WKWebView). Other systems: INFO (the app opens in a browser)."""
+    if platform == 'darwin':
+        return check_mac_window(probe, root, run)
     if platform != 'win32':
-        return Check('window', INFO, 'not Windows: the desktop window check is Windows-only')
+        return Check('window', INFO, f'{platform}: no desktop window here; Launch opens the app in the default browser')
     if probe is None:
         return Check('window', FAIL, 'cannot check: the .venv does not run', 'run Setup.cmd (fix the .venv line first)')
     py = setup.venv_python(Path(root) / '.venv')
@@ -135,8 +144,32 @@ def check_window(probe, root=ROOT, run=subprocess.run, platform=sys.platform):
     return Check('window', PASS, 'pywebview 6 backend loads (pythonnet + Edge WebView2); no window opened')
 
 
-def check_firmware(tools=None, run=subprocess.run):
-    """arduino-cli 1.5.1 and Teensy core 1.62.0 in .tools/arduino. Absent entirely = INFO (optional)."""
+def check_mac_window(probe, root=ROOT, run=subprocess.run):
+    """macOS: pywebview's Cocoa backend loads and reports WKWebView (pyobjc's AppKit and WebKit). No window."""
+    if probe is None:
+        return Check('window', FAIL, 'cannot check: the .venv does not run', 'run Setup.command (fix the .venv line first)')
+    py = setup.venv_python(Path(root) / '.venv')
+    try:
+        result = run([str(py), '-I', '-c', MAC_WINDOW_PROBE], capture_output=True, text=True, timeout=120,
+                     cwd=str(root))
+    except (OSError, subprocess.SubprocessError) as error:
+        return Check('window', FAIL, f'could not run the window probe: {error}', 'run Setup.command')
+    renderer = next((ln[len('RENDERER:'):] for ln in (result.stdout or '').splitlines() if ln.startswith('RENDERER:')),
+                    None)
+    if renderer != 'wkwebview':
+        tail = ((result.stderr or '').strip().splitlines() or ['no output'])[-1]
+        detail = f'pywebview would use {renderer!r}' if renderer else f'pywebview Cocoa backend did not load: {tail}'
+        return Check('window', FAIL, detail,
+                     'run Setup.command (pywebview/pyobjc); Launch DAQ.command opens the default browser meanwhile')
+    return Check('window', PASS, 'pywebview 6 Cocoa backend loads (pyobjc + WebKit WKWebView); no window opened')
+
+
+def check_firmware(tools=None, run=subprocess.run, platform=sys.platform):
+    """arduino-cli 1.5.1 and Teensy core 1.62.0 in .tools/arduino. Absent entirely = INFO (optional).
+    The pinned toolchain is the Windows build, so elsewhere both lines are INFO (compile and flash on Windows)."""
+    if not setup.firmware_supported(platform):
+        hint = 'Windows only for now: compile and flash the Teensy on a Windows PC; everything else works here'
+        return [Check('arduino-cli', INFO, hint), Check('teensy core', INFO, hint)]
     paths = firmware.layout(tools or firmware.TOOLS)
     want_cli, want_core = firmware.CLI_VERSION, firmware.TEENSY_CORE
     fix = 'run Setup.cmd --firmware'
@@ -177,10 +210,13 @@ def check_firmware(tools=None, run=subprocess.run):
     return rows
 
 
-def check_folder_path(root=ROOT, tools=None):
+def check_folder_path(root=ROOT, tools=None, platform=sys.platform):
     """The project folder path must be short enough for the Teensy compiler (Windows path limit)."""
     limit = firmware.MAX_ROOT_CHARS
     length = len(str(root))
+    if not setup.firmware_supported(platform):
+        return Check('folder path', INFO, f'{length} characters; the length limit only matters for compiling '
+                                          'firmware on Windows')
     if firmware.root_path_ok(root):
         return Check('folder path', PASS, f'{length} characters (the Teensy compiler needs {limit} or fewer)')
     where = f'{length} characters ({root}), over the {limit} the Teensy compiler can handle'
@@ -244,7 +280,8 @@ def check_usb(probe):
     except Exception:                          # stay usable even if the bring-up kit cannot be imported
         def classify_port(p):
             return 'teensy-serial' if (p.vid, p.pid) == (0x16C0, 0x0483) else ('teensy-other' if p.vid == 0x16C0 else 'other')
-    ports = [SimpleNamespace(**p) for p in probe['ports']]
+    from tools.serial_ports import drop_tty_twins   # a Mac lists each port once as /dev/cu. (kept) and /dev/tty.
+    ports = [SimpleNamespace(**p) for p in drop_tty_twins(probe['ports'])]
     kinds = [(p, classify_port(p)) for p in ports]
     logger = [p for p, k in kinds if k == 'teensy-serial']
     other = [p for p, k in kinds if k == 'teensy-other']
@@ -263,10 +300,10 @@ def run_checks(root=ROOT, run=subprocess.run, platform=sys.platform, tools=None,
     root = Path(root)
     probe = setup.probe_venv(setup.venv_python(root / '.venv'), run)
     checks = [check_python(root, run), check_venv(probe, root)]
-    checks += check_packages(probe, root / 'requirements-lock.txt')
+    checks += check_packages(probe, setup.lock_for(platform, root))
     checks.append(check_window(probe, root, run, platform))
-    checks += check_firmware(tools or root / '.tools' / 'arduino', run)
-    checks.append(check_folder_path(root, tools))
+    checks += check_firmware(tools or root / '.tools' / 'arduino', run, platform)
+    checks.append(check_folder_path(root, tools, platform))
     checks.append(check_data_folder(folder, source))
     checks.append(check_videos(root))
     checks.append(check_usb(probe))

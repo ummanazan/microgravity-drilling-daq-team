@@ -34,8 +34,11 @@ def discover_ports():
         from serial.tools import list_ports
     except ImportError:
         return {'available':False,'error':'Install requirements.txt in the project environment','ports':[]}
-    return {'available':True,'ports':[{'device':p.device,'description':p.description,'vid':p.vid,'pid':p.pid,
-             'serial_number':p.serial_number,'manufacturer':p.manufacturer} for p in list_ports.comports()]}
+    # logger_first: the Teensy logger (USB 16C0:0483) first, so the Connect tab preselects it; on a Mac only
+    # the /dev/cu. device of each port is kept (tools/serial_ports.py).
+    from tools.serial_ports import logger_first
+    return {'available':True,'ports':logger_first([{'device':p.device,'description':p.description,'vid':p.vid,'pid':p.pid,
+             'serial_number':p.serial_number,'manufacturer':p.manufacturer} for p in list_ports.comports()])}
 
 
 RECEIVE_QUEUE_BYTES=1<<20

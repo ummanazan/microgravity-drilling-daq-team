@@ -70,7 +70,7 @@ class PageServer(unittest.TestCase):
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(prefix='bringup-page-', dir=outside_repo_temp())
-        self.tmp = Path(self._tmp.name)
+        self.tmp = Path(self._tmp.name).resolve()   # macOS: the temp folder under /var is really /private/var
         self.root = self.tmp / 'sessions'
         self.root.mkdir()
         self.live_dir = self.tmp / 'live-results'

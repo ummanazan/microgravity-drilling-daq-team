@@ -29,6 +29,10 @@ STATIC_FILES = ['app.js', 'style.css', 'workspace.js', 'workspace.css', 'mission
                 'theme.css', 'embed.js', 'background.js', 'shell.js', 'shell.css', 'heartbeat-worker.js']
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; "
        "media-src 'self' blob:; frame-ancestors ")
+# A window the desktop app opens carries a per-launch id (tools/app/orbital_daq_app.py new_window_id) that
+# its heartbeats repeat. Anything else in that field is refused. At most this many windows are tracked.
+WINDOW_ID = re.compile(r'[0-9a-f]{32}')
+MAX_TRACKED_WINDOWS = 64
 # An empty data folder gets exactly one simulated example run, so Review has something to show.
 EXAMPLE_RUN_NAME = 'Example run (SYNTHETIC)'
 # Data folder sources that always win over Settings > Change data folder (see daq_settings.py).
@@ -515,12 +519,14 @@ class Handler(BaseHTTPRequestHandler):
             store = self.server.store
             path = urlsplit(self.path).path
             if path == '/api/app/heartbeat':
-                # An app window is still open. Every window sends one every 2 s (shell.js). The time is kept so
-                # the desktop app can tell whether another window is still open when its own window closes;
-                # --app-mode and the fallback window also feed the watchdog with it.
-                self.server.last_beat = time.monotonic()
-                if self.server.watchdog:
-                    self.server.watchdog.beat()
+                # An app window is still open. Every window sends one every 2 s (shell.js). The time is kept per
+                # window so the desktop app can tell whether another window is still open when its own window
+                # closes; --app-mode and the fallback window also feed the watchdog with it. A window the
+                # desktop app opened names itself with {"window": <32 hex>}; browser tabs send {}.
+                window_id = payload.get('window')
+                if window_id is not None and not (isinstance(window_id, str) and WINDOW_ID.fullmatch(window_id)):
+                    raise ValueError('window must be 32 lowercase hexadecimal characters')
+                self.server.record_beat(window_id)
                 return self.reply(200, {'ok':True, 'app_mode':self.server.watchdog is not None})
             if path == '/api/app/open-data-folder':
                 return self.open_data_folder(payload)
@@ -588,13 +594,42 @@ class DAQServer(ThreadingHTTPServer):
 
     def __init__(self, *args, **kwargs):
         self.stopping = threading.Event()   # set when the server stops; ends open orientation streams
-        self.last_beat = None               # time.monotonic() of the last heartbeat from any app window
+        self.last_beat = None               # time.monotonic() of the last counted heartbeat from any app window
+        self.window_beats = {}              # window id (None: a window without one) -> its last heartbeat time
+        self.closed_windows = set()         # window ids whose beats no longer count (forget_window)
+        self.beat_lock = threading.Lock()
         super().__init__(*args, **kwargs)
 
+    def record_beat(self, window_id=None, now=None):
+        """Note a heartbeat from window `window_id` (None for a page without an id, such as a browser tab).
+        Beats from a window the desktop app has closed (forget_window) are dropped: on macOS the closed
+        window's page keeps running and beating after the window is gone. Returns True if the beat counted."""
+        now = time.monotonic() if now is None else now
+        with self.beat_lock:
+            if window_id in self.closed_windows:
+                return False
+            self.window_beats.pop(window_id, None)          # re-insert so the dict stays oldest first
+            self.window_beats[window_id] = now
+            while len(self.window_beats) > MAX_TRACKED_WINDOWS:
+                self.window_beats.pop(next(iter(self.window_beats)))
+            self.last_beat = now
+        if self.watchdog:
+            self.watchdog.beat()
+        return True
+
+    def forget_window(self, window_id):
+        """The desktop app closed the window `window_id`: from now on its heartbeats count for nothing (not
+        for beat_since, not for the watchdog). A window without an id cannot be forgotten."""
+        if window_id is None:
+            return
+        with self.beat_lock:
+            self.closed_windows.add(window_id)
+            self.window_beats.pop(window_id, None)
+
     def beat_since(self, moment):
-        """True if an app window sent a heartbeat after `moment` (time.monotonic())."""
-        beat = self.last_beat
-        return beat is not None and beat > moment
+        """True if an app window that still counts sent a heartbeat after `moment` (time.monotonic())."""
+        with self.beat_lock:
+            return any(beat > moment for beat in self.window_beats.values())
 
     def data_folder_busy(self):
         """Why the data folder cannot be changed right now, or None if it can. A switch is refused while

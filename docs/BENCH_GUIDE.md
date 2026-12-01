@@ -160,7 +160,7 @@ A typical recording: plug in, wait the hands-off time the stage asks for, do the
 
 ### Download in the app
 
-1. Connect tab: choose **USB device**, press **Refresh ports**, select the Teensy port.
+1. Connect tab: choose **USB device**, press **Refresh ports**, select the Teensy port (Refresh selects it by itself unless you picked another port in the list earlier).
 2. Tick the confirmation box and press **Connect and listen** (the box is explained below).
 3. In **Card on the Teensy**, press **List sessions**, then **Download** on the session's row.
 

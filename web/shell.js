@@ -13,7 +13,8 @@
      tells each page whether it is the visible tab so hidden tabs stop polling the server.
    - Settings (skin, effects) are stored in localStorage; pages pick up changes through "storage" events.
    - A Web Worker (heartbeat-worker.js) pings the server every 2 s. With --app-mode the server stops
-     itself when the pings stop, which happens when this window is closed. */
+     itself when the pings stop, which happens when this window is closed. A desktop app window adds
+     its window id ("?window=" in the page URL) to every ping. */
 (() => {
   const q = id => document.getElementById(id);
   const TABS = {
@@ -239,5 +240,10 @@
   showTab(tabFromHash() || DEFAULT_TAB);
   poll(); setInterval(poll, 1000);
   showAppInfo();
-  try { new Worker('/heartbeat-worker.js'); } catch (error) { shell.errors.push('Heartbeat worker unavailable: ' + error); }
+  // The desktop app opens this page as /?window=<32 hex>, a per-launch window id. The worker repeats it in
+  // every heartbeat so the app can ignore this window's beats once it has closed it (on a Mac the page
+  // keeps running after the window closes). A browser tab has no id and beats without one.
+  const windowId = new URLSearchParams(location.search).get('window') || '';
+  const heartbeat = /^[0-9a-f]{32}$/.test(windowId) ? '/heartbeat-worker.js?window=' + windowId : '/heartbeat-worker.js';
+  try { new Worker(heartbeat); } catch (error) { shell.errors.push('Heartbeat worker unavailable: ' + error); }
 })();

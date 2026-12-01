@@ -12,8 +12,8 @@ has no console window), so both behave the same. On a Mac, Launch DAQ.command ru
        free     -> start the local DAQ server inside this process, in a background thread;
        running  -> Orbital DAQ is already open (a second double-click): only open another window;
        other    -> some other program holds the port: show a message box and stop.
-  3. Open the window on http://127.0.0.1:<port>/ (the app shell with tabs Connect, Checks, Live,
-     Review):
+  3. Open the window on http://127.0.0.1:<port>/?window=<id> (the app shell with tabs Connect, Checks,
+     Live, Review; <id> is a random per-launch window id that the page's heartbeats repeat):
        - normally a native pywebview window (Microsoft Edge WebView2 inside a Windows form; on a Mac,
          WebKit's WKWebView inside a Cocoa window). It blocks until the user closes it, and the close
          is the signal to shut down;
@@ -24,7 +24,8 @@ has no console window), so both behave the same. On a Mac, Launch DAQ.command ru
   4. Shut down cleanly: finalize any recording exactly as the Stop button does, stop the server,
      close the run store and any serial port, then exit. If another app window still sends heartbeats
      (a second double-click opened one), the server keeps running for it and stops about 15 s after
-     the last window closes (shutdown_after_window_closed).
+     the last window closes (shutdown_after_window_closed). Beats carrying this window's own id are
+     ignored after it closes, because on a Mac the closed window's page keeps beating.
 
 Where things live (tools/app/paths.py): bundled read-only files in the repo folder or the .exe's
 temporary unpack folder; recorded runs in the data folder above; this app's log file, the window's
@@ -38,6 +39,7 @@ file_saver (Connect > Save SD config file shows a native Save dialog for DAQCONF
 """
 import json
 import os
+import secrets
 import socket
 import subprocess
 import sys
@@ -182,9 +184,23 @@ def finish_server(server, thread, timeout_s=15.0):
 OTHER_WINDOW_WAIT_S = 4.5
 
 
+def new_window_id():
+    """A random per-launch id for the window this process opens (32 lowercase hex characters, the format
+    portable_server.WINDOW_ID accepts). The page sends it with every heartbeat, so after this window closes
+    its beats can be told apart from other windows' beats."""
+    return secrets.token_hex(16)
+
+
+def window_url(port, window_id):
+    """The app shell for the window `window_id` opens; shell.js hands the id to its heartbeat worker."""
+    return f'http://127.0.0.1:{port}/?window={window_id}'
+
+
 def other_window_open(server, wait_s=OTHER_WINDOW_WAIT_S, clock=time.monotonic, sleep=time.sleep):
-    """Wait up to `wait_s` for a heartbeat that arrives after this window closed. The closed window sends
-    none (its page is gone), so any beat after the first 0.25 s comes from another open window."""
+    """Wait up to `wait_s` for a heartbeat that arrives after this window closed. The caller has already told
+    the server to forget this window's id (on macOS its page keeps running and beating after the window
+    closes), so any counted beat after the first 0.25 s comes from another open window: another window id,
+    or a page without one (a browser tab, or a page loaded before window ids existed)."""
     closed = clock()
     while clock() - closed < wait_s:
         if server.beat_since(closed + 0.25):
@@ -193,11 +209,15 @@ def other_window_open(server, wait_s=OTHER_WINDOW_WAIT_S, clock=time.monotonic, 
     return False
 
 
-def shutdown_after_window_closed(server, thread, wait_s=OTHER_WINDOW_WAIT_S, watchdog_timeout_s=15.0):
-    """The desktop window was closed. If another app window is still open on this server, keep serving it
-    and let the heartbeat watchdog stop the server about 15 s after the last window closes. Otherwise the
-    same steps as the slice 1 watchdog: finalize any recording exactly like the Stop button, stop
-    serve_forever(), then close the store and the serial port."""
+def shutdown_after_window_closed(server, thread, window_id=None, wait_s=OTHER_WINDOW_WAIT_S, watchdog_timeout_s=15.0):
+    """The desktop window `window_id` was closed. If another app window is still open on this server, keep
+    serving it and let the heartbeat watchdog stop the server about 15 s after the last window closes.
+    Otherwise the same steps as the slice 1 watchdog: finalize any recording exactly like the Stop button,
+    stop serve_forever(), then close the store and the serial port.
+    The closed window's own beats are ignored from here on (server.forget_window), for this check and for
+    the watchdog: WebView2 ends the page with the window, but macOS WKWebView keeps it (and its heartbeat
+    worker) running after webview.start() returns."""
+    server.forget_window(window_id)
     if wait_s > 0 and other_window_open(server, wait_s):
         print('Another Orbital DAQ window is still open; the server keeps running until it closes.', flush=True)
         server.start_watchdog(timeout_s=watchdog_timeout_s, first_beat_grace_s=2 * wait_s)
@@ -377,7 +397,8 @@ def main():
         show_message('The Orbital DAQ settings (.env or DAQ_* variables) are invalid: ' + str(error))
         return 1
     port = settings.port
-    url = f'http://127.0.0.1:{port}/'
+    window_id = new_window_id()
+    url = window_url(port, window_id)
     status = server_status(port)
     if status == 'other':
         show_message(f'Port {port} is already used by another program, possibly an older Orbital DAQ '
@@ -395,10 +416,10 @@ def main():
         how = open_window(url, server)
     except BaseException:
         traceback.print_exc()
-        shutdown_after_window_closed(server, thread)
+        shutdown_after_window_closed(server, thread, window_id)
         raise
     if how == 'webview':
-        shutdown_after_window_closed(server, thread)
+        shutdown_after_window_closed(server, thread, window_id)
     else:
         # Fallback window: the watchdog stops serve_forever() about 15 s after the window closes.
         thread.join()

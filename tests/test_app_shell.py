@@ -6,8 +6,10 @@ import importlib
 import json
 import os
 import re
+import shutil
 import socket
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -92,7 +94,8 @@ class ShellPageTests(ServerCase):
         for src in ("'/connections?embed=1'", "'/bringup?embed=1'", "'/mission?embed=1&view=live'",
                     "'/mission?embed=1&view=review'"):
             self.assertIn(src, shell)
-        self.assertIn("new Worker('/heartbeat-worker.js')", shell)
+        self.assertIn("'/heartbeat-worker.js?window=' + windowId : '/heartbeat-worker.js'", shell)
+        self.assertIn('try { new Worker(heartbeat); }', shell)
         embed = (ROOT / 'web' / 'embed.js').read_text(encoding='utf-8')
         self.assertIn("classList.add('embed')", embed)
         self.assertIn("classList.add('view-' + view)", embed)
@@ -215,7 +218,7 @@ class DesktopAppTests(unittest.TestCase):
             self.assertEqual(app.main(), 0)
         start.assert_not_called()
         window.assert_called_once()
-        self.assertRegex(window.call_args[0][0], r'^http://127\.0\.0\.1:\d+/$')
+        self.assertRegex(window.call_args[0][0], r'^http://127\.0\.0\.1:\d+/\?window=[0-9a-f]{32}$')
         self.assertEqual(window.call_args[0][1:], ())                  # no server of its own to stop
 
     def test_first_launch_runs_the_server_then_the_window_then_shuts_down(self):
@@ -227,7 +230,8 @@ class DesktopAppTests(unittest.TestCase):
             self.assertEqual(app.main(), 0)
         start.assert_called_once()
         self.assertIs(window.call_args[0][1], server)
-        shutdown.assert_called_once_with(server, thread)              # the window close is the trigger
+        window_id = re.fullmatch(r'http://127\.0\.0\.1:\d+/\?window=([0-9a-f]{32})', window.call_args[0][0]).group(1)
+        shutdown.assert_called_once_with(server, thread, window_id)   # the window close is the trigger
 
     def test_fallback_window_waits_for_the_watchdog_then_closes_store_and_port(self):
         server, thread = mock.Mock(), mock.Mock()
@@ -479,6 +483,207 @@ class TwoWindowsTests(unittest.TestCase):
         self.assertFalse(app.other_window_open(server, 2.0, clock=lambda: next(clock), sleep=lambda s: None))
         server.beat_since.return_value = True
         self.assertTrue(app.other_window_open(server, 2.0, sleep=lambda s: None))
+
+
+class BeatBook:
+    """The server's per-window heartbeat bookkeeping (portable_server.DAQServer) without a socket."""
+    record_beat = server_module.DAQServer.record_beat
+    forget_window = server_module.DAQServer.forget_window
+    beat_since = server_module.DAQServer.beat_since
+
+    def __init__(self):
+        self.last_beat, self.window_beats, self.closed_windows = None, {}, set()
+        self.beat_lock, self.watchdog = threading.Lock(), None
+
+
+class WindowIdTests(unittest.TestCase):
+    """Mac close bug (2026-12-01): WKWebView keeps the closed window's page, and its heartbeat worker, running
+    after webview.start() returns, so the closed window kept "another window is open" true forever and the
+    process never exited. Each desktop window now has an id; its own beats are ignored once it closes."""
+    OWN, OTHER = 'a' * 32, 'b' * 32
+
+    def closed_window_sees_another(self, beaters):
+        """Fake clock: the own window closes at t=100 and keeps beating every 2 s, as on a Mac; `beaters`
+        are the other pages beating every 2 s. Returns other_window_open()'s answer."""
+        book, now = BeatBook(), [100.0]
+        book.record_beat(self.OWN, now=99.0)                            # a beat just before the close
+        book.forget_window(self.OWN)                                    # what shutdown_after_window_closed does first
+        due = {window: 100.0 + 0.7 * i for i, window in enumerate([self.OWN, *beaters])}
+
+        def sleep(seconds):
+            now[0] += seconds
+            for window, at in due.items():
+                if now[0] >= at:
+                    book.record_beat(window, now=now[0]); due[window] = at + 2.0
+        return app.other_window_open(book, 4.5, clock=lambda: now[0], sleep=sleep)
+
+    def test_own_window_beats_after_close_are_ignored(self):
+        self.assertFalse(self.closed_window_sees_another([]))
+
+    def test_another_window_id_keeps_the_server_alive(self):
+        self.assertTrue(self.closed_window_sees_another([self.OTHER]))
+
+    def test_a_page_without_an_id_counts_as_another_window(self):
+        self.assertTrue(self.closed_window_sees_another([None]))        # a browser tab, or an old page
+
+    def test_bookkeeping_per_window_and_the_watchdog_ignores_a_forgotten_window(self):
+        book = BeatBook(); book.watchdog = mock.Mock()
+        self.assertTrue(book.record_beat(self.OWN, now=10.0))
+        self.assertTrue(book.record_beat(None, now=11.0))
+        self.assertEqual(book.window_beats, {self.OWN: 10.0, None: 11.0})
+        self.assertTrue(book.beat_since(10.5)); self.assertFalse(book.beat_since(11.0))
+        book.forget_window(self.OWN)
+        book.forget_window(None)                                        # an id-less page cannot be forgotten
+        self.assertEqual(book.window_beats, {None: 11.0})
+        book.watchdog.reset_mock()
+        self.assertFalse(book.record_beat(self.OWN, now=20.0))          # dropped: not stored, watchdog not fed
+        book.watchdog.beat.assert_not_called()
+        self.assertFalse(book.beat_since(11.0))
+        self.assertTrue(book.record_beat(self.OTHER, now=21.0))
+        book.watchdog.beat.assert_called_once()
+        self.assertEqual(book.last_beat, 21.0)
+
+    def test_at_most_a_bounded_number_of_windows_is_tracked(self):
+        book = BeatBook()
+        for i in range(server_module.MAX_TRACKED_WINDOWS + 10):
+            book.record_beat(f'{i:032x}', now=float(i))
+        self.assertEqual(len(book.window_beats), server_module.MAX_TRACKED_WINDOWS)
+        self.assertNotIn(f'{0:032x}', book.window_beats)               # the oldest go first
+        self.assertIn(f'{server_module.MAX_TRACKED_WINDOWS + 9:032x}', book.window_beats)
+
+    def test_window_ids_are_random_hex_and_go_in_the_window_url(self):
+        first, second = app.new_window_id(), app.new_window_id()
+        self.assertNotEqual(first, second)
+        self.assertRegex(first, r'^[0-9a-f]{32}$')
+        self.assertTrue(server_module.WINDOW_ID.fullmatch(first))
+        self.assertEqual(app.window_url(8767, first), f'http://127.0.0.1:8767/?window={first}')
+
+    def test_page_and_worker_pass_the_id_on_only_if_it_has_the_right_format(self):
+        worker = (ROOT / 'web' / 'heartbeat-worker.js').read_text(encoding='utf-8')
+        self.assertIn("new URLSearchParams(self.location.search).get('window')", worker)
+        self.assertIn('/^[0-9a-f]{32}$/.test(windowId) ? {window: windowId} : {}', worker)
+        shell = (ROOT / 'web' / 'shell.js').read_text(encoding='utf-8')
+        self.assertIn("new URLSearchParams(location.search).get('window')", shell)
+        self.assertIn('/^[0-9a-f]{32}$/.test(windowId)', shell)
+        node = shutil.which('node')
+        if not node:      # the source checks above still ran; the behaviour check needs Node.js
+            return
+        script = ('const sent=[];globalThis.fetch=(url,o)=>{sent.push([url,o.body]);return Promise.resolve();};'
+                  'globalThis.setInterval=()=>0;'
+                  'for(const search of ["?window=' + self.OWN + '","","?window=NOT-HEX","?window=' + 'A' * 32 + '"]){'
+                  'globalThis.self={location:{search}};new Function(' + json.dumps(worker) + ')();}'
+                  'process.stdout.write(JSON.stringify(sent));')
+        done = subprocess.run([node, '-e', script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        sent = json.loads(done.stdout)
+        self.assertEqual({url for url, _ in sent}, {'/api/app/heartbeat'})
+        self.assertEqual([json.loads(body) for _, body in sent], [{'window': self.OWN}, {}, {}, {}])
+
+
+class HeartbeatRouteTests(ServerCase):
+    def post(self, payload):
+        try:
+            return 200, json.loads(self.request('/api/app/heartbeat', payload)[0])
+        except urllib.error.HTTPError as error:
+            return error.code, json.loads(error.read())
+
+    def test_window_id_format_is_checked_strictly(self):
+        for bad in ('A' * 32, 'a' * 31, 'a' * 33, 'g' * 32, ' ' + 'a' * 31, 'a' * 32 + '\n', 42, ['a' * 32], {}):
+            status, body = self.post({'window': bad})
+            self.assertEqual(status, 400, bad)
+            self.assertIn('32 lowercase hexadecimal', body['error'])
+        self.assertEqual(self.server.window_beats, {})                  # refused beats are not recorded
+        self.assertEqual(self.post({'window': 'c' * 32}), (200, {'ok': True, 'app_mode': False}))
+        self.assertEqual(self.post({}), (200, {'ok': True, 'app_mode': False}))
+        self.assertEqual(self.post({'window': None}), (200, {'ok': True, 'app_mode': False}))
+        self.assertEqual(set(self.server.window_beats), {'c' * 32, None})
+        self.server.forget_window('c' * 32)
+        self.assertEqual(self.post({'window': 'c' * 32})[0], 200)       # still answered, just not counted
+        self.assertEqual(set(self.server.window_beats), {None})
+
+
+class MacWindowCloseTests(unittest.TestCase):
+    """The Mac case end to end on a real loopback server: the closed window's page keeps beating with its id."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(dir=TEMP_ROOT)
+        self.addCleanup(folder.cleanup)
+        self.server = server_module.build_server(Path(folder.name), port=0, seed=False)
+        self.port = self.server.server_port
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True); self.thread.start()
+        self.reader = self.server.controllers.get('serial')
+        self.run = self.server.store._create('bench', duration=1)
+        self.reader.run_id = self.run['id']; self.reader.recording = True
+        self.pages = []
+
+    def tearDown(self):
+        for page in self.pages:
+            page.set()
+        if self.thread.is_alive():
+            self.server.shutdown(); self.server.store.close(); self.server.server_close()
+
+    def beating_page(self, window_id):
+        """A page whose heartbeat worker keeps going until the returned event is set."""
+        stop = threading.Event(); self.pages.append(stop)
+        body = json.dumps({} if window_id is None else {'window': window_id}).encode()
+
+        def beat():
+            while not stop.is_set():
+                request = urllib.request.Request(f'http://127.0.0.1:{self.port}/api/app/heartbeat', body,
+                                                 {'Content-Type': 'application/json'})
+                try:
+                    urllib.request.urlopen(request, timeout=5).read()
+                except OSError:
+                    return                                              # the server has stopped
+                stop.wait(0.2)
+        threading.Thread(target=beat, daemon=True).start()
+        return stop
+
+    def close_own_window(self, own):
+        closer = threading.Thread(target=app.shutdown_after_window_closed, args=(self.server, self.thread, own),
+                                  kwargs={'wait_s': 1.0, 'watchdog_timeout_s': 0.6}, daemon=True)
+        closer.start()
+        return closer
+
+    def test_closing_the_window_ends_the_server_although_its_page_keeps_beating(self):
+        own = app.new_window_id()
+        self.beating_page(own)                                          # outlives the window, as WKWebView does
+        time.sleep(0.5)
+        closer = self.close_own_window(own)
+        closer.join(timeout=10)
+        self.assertFalse(closer.is_alive(), 'shutdown hung: the closed window kept the server alive')
+        self.assertFalse(self.thread.is_alive())
+        self.assertFalse(self.reader.recording)
+        self.assertEqual(self.server.store.get(self.run['id'])['status'], 'stopped')
+        self.assertTrue(app.port_is_free(self.port))
+
+    def test_a_second_window_keeps_it_alive_and_the_closed_window_does_not_feed_the_watchdog(self):
+        own, other = app.new_window_id(), app.new_window_id()
+        self.beating_page(own)
+        second = self.beating_page(other)                               # a second double-click's window
+        time.sleep(0.5)
+        closer = self.close_own_window(own)
+        time.sleep(2.0)
+        self.assertTrue(self.thread.is_alive(), 'server stopped while another window was open')
+        self.assertTrue(self.reader.recording)
+        second.set()                                                    # the second window closes too
+        closer.join(timeout=10)
+        self.assertFalse(closer.is_alive(), 'the closed window kept the watchdog alive')
+        self.assertFalse(self.thread.is_alive())
+        self.assertEqual(self.server.store.get(self.run['id'])['status'], 'stopped')
+
+    def test_a_browser_tab_without_an_id_keeps_it_alive_until_it_closes(self):
+        own = app.new_window_id()
+        self.beating_page(own)
+        tab = self.beating_page(None)
+        time.sleep(0.5)
+        closer = self.close_own_window(own)
+        time.sleep(2.0)
+        self.assertTrue(self.thread.is_alive())
+        tab.set()
+        closer.join(timeout=10)
+        self.assertFalse(closer.is_alive())
+        self.assertFalse(self.thread.is_alive())
 
 
 class PathTests(unittest.TestCase):
@@ -835,6 +1040,36 @@ class ConnectTabTextTests(unittest.TestCase):
                            'No device connected.'):
             self.assertIn(state_text, note)
         self.assertIn("q('firmwareNote').textContent=note", js)
+
+    def test_refresh_prefers_the_first_listed_port_unless_the_user_picked_one(self):
+        """Mac bug (2026-12-01): opened before the Teensy was plugged in, the list auto-selected
+        /dev/cu.debug-console and kept it after Refresh although the server listed the Teensy first."""
+        js = (ROOT / 'web' / 'connections.js').read_text(encoding='utf-8')
+        discover = js[js.index('async function discover()'):js.index('function portInfo()')]
+        self.assertIn("q('portSelect').value=choosePort(state.ports,state.userPort,openPort);", discover)
+        self.assertIn("openPort=a&&!['DISCONNECTED','ERROR'].includes(a.state)?a.port:null", discover)
+        self.assertTrue(discover.rstrip().endswith('render(data.acquisition);portInfo();}'))   # VID/PID text and gates
+        self.assertNotIn("request('/api/connections',{", discover)        # listing never opens a port
+        self.assertIn("q('portSelect').onchange=()=>{state.userPort=q('portSelect').value||null;portInfo();};", js)
+        self.assertIn('if(!state.ports.some(p=>p.device===state.userPort))state.userPort=null;', discover)
+        node = shutil.which('node')
+        if not node:      # the source checks above still ran; the behaviour check needs Node.js
+            return
+        source = js[js.index(' function choosePort('):js.index(' window.connectionChoosePort')]
+        teensy = {'device': '/dev/cu.usbmodem216050901', 'vid': 0x16C0, 'pid': 0x0483}
+        debug = {'device': '/dev/cu.debug-console', 'vid': None, 'pid': None}
+        cases = [([debug], None), ([teensy, debug], None),               # automatic default, then the Teensy appears
+                 ([teensy, debug], debug['device']),                     # the user picked debug-console: kept
+                 ([teensy], debug['device']), ([], None)]                # picked port gone; nothing listed
+        cases = [(ports, user, None) for ports, user in cases] + [([teensy, debug], None, debug['device'])]  # open port shown
+        script = source + '\nprocess.stdout.write(JSON.stringify([' + ','.join(
+            f'choosePort({json.dumps(ports)},{json.dumps(user)},{json.dumps(open_port)})'
+            for ports, user, open_port in cases) + ']));'
+        done = subprocess.run([node, '-e', script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout), ['/dev/cu.debug-console', '/dev/cu.usbmodem216050901',
+                                                   '/dev/cu.debug-console', '/dev/cu.usbmodem216050901', '',
+                                                   '/dev/cu.debug-console'])
 
     def test_rejected_frames_label_says_what_it_counts(self):
         js = (ROOT / 'web' / 'connections.js').read_text(encoding='utf-8')

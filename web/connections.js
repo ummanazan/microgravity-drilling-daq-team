@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
- const q=id=>document.getElementById(id),state={snapshot:null,ports:[],pending:false,errors:[],controller:null,source:null};window.connectionView=state;
+ const q=id=>document.getElementById(id),state={snapshot:null,ports:[],userPort:null,pending:false,errors:[],controller:null,source:null};window.connectionView=state;
  function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
  function error(e){const message=String(e.message||e);state.errors.push(message);q('error').textContent=message;q('error').hidden=false;}
  async function request(path,payload){const response=await fetch(path,payload===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');return data;}
@@ -192,10 +192,16 @@
   if(s.run_id){q('openRun').href='/mission?run='+s.run_id;q('exportCapture').href='/api/export/'+s.run_id;q('exportCapture').download=s.run_id+'.csv';}
   gates();
  }
- async function discover(){const data=await request('/api/connections');state.ports=data.discovery.ports;const previous=q('portSelect').value;q('portSelect').replaceChildren();for(const port of state.ports){const option=el('option',port.device+' / '+port.description);option.value=port.device;q('portSelect').append(option);}if(state.ports.some(p=>p.device===previous))q('portSelect').value=previous;if(!state.ports.length)q('portSelect').append(el('option','No serial devices detected'));q('portSelect').value=state.ports.length?(previous&&state.ports.some(p=>p.device===previous)?previous:state.ports[0].device):'';if(!data.discovery.available)error(data.discovery.error);render(data.acquisition);portInfo();}
+ // Which port the list selects after a refresh. An automatic default never sticks: the port the user picked
+ // (a change event on portSelect) stays selected while it is still listed; otherwise the first port in the
+ // server's order, which puts a Teensy (VID 16C0) first. While a port is open (openPort) the list keeps
+ // showing that one. Selecting a port never opens it.
+ function choosePort(ports,userPort,openPort){if(!ports.length)return '';for(const keep of [openPort,userPort])if(keep&&ports.some(p=>p.device===keep))return keep;return ports[0].device;}
+ window.connectionChoosePort=choosePort;
+ async function discover(){const data=await request('/api/connections');state.ports=data.discovery.ports;if(!state.ports.some(p=>p.device===state.userPort))state.userPort=null;const a=data.acquisition,openPort=a&&!['DISCONNECTED','ERROR'].includes(a.state)?a.port:null;q('portSelect').replaceChildren();for(const port of state.ports){const option=el('option',port.device+' / '+port.description);option.value=port.device;q('portSelect').append(option);}if(!state.ports.length)q('portSelect').append(el('option','No serial devices detected'));q('portSelect').value=choosePort(state.ports,state.userPort,openPort);if(!data.discovery.available)error(data.discovery.error);render(data.acquisition);portInfo();}
  function portInfo(){const p=state.ports.find(p=>p.device===q('portSelect').value);q('portInfo').textContent=p?`VID ${p.vid===null||p.vid===undefined?'unknown':p.vid.toString(16).padStart(4,'0')} / PID ${p.pid===null||p.pid===undefined?'unknown':p.pid.toString(16).padStart(4,'0')}. This enumeration does not identify it as the experiment controller.`:'No port selected';gates();}
  async function command(action,extra={}){render(await request('/api/connections',{action,...extra}));}
- q('refreshPorts').onclick=action(discover);q('safeOpen').onchange=gates;q('portSelect').onchange=portInfo;
+ q('refreshPorts').onclick=action(discover);q('safeOpen').onchange=gates;q('portSelect').onchange=()=>{state.userPort=q('portSelect').value||null;portInfo();};
  q('connectPort').onclick=action(()=>command('connect',{port:q('portSelect').value,project:q('projectSelect').value,confirm_safe_open:q('safeOpen').checked}));
  q('disconnectPort').onclick=action(()=>command('disconnect'));q('startCapture').onclick=action(()=>command('start_recording',{duration:Number(q('captureDuration').value)}));q('stopCapture').onclick=action(()=>command('stop_recording'));
  (async()=>{

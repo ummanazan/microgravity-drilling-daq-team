@@ -97,7 +97,24 @@ The proposed payloads were kept as briefed; no real problem was found. Notes:
 | 6 | SD_ERROR | SdFat error code (low 8 bits) or (error data shifted left 8) |
 | 7 | CLOSE | close reason: 1 STOP long press, 2 low supply voltage, 3 other |
 
+| 8 | MOTOR_STATE | motor builds only: state, or (reason shifted left 8), or (end reason shifted left 16), or (homed shifted left 24) |
+| 9 | MOTOR_POS | motor builds only: position in steps, int32 two's complement, down positive |
+| 10 | MOTOR_RATE | motor builds only: commanded rate, int32 milli-steps per second, down positive |
+| 11 | MOTOR_CMD | motor builds only: motor op, or (result shifted left 8), or (1 shifted left 16 when accepted); result 255 = unknown parameter name |
+| 12 | MOTOR_PARAM | motor builds only: parameter index shifted left 24, or the value (low 24 bits) |
+
 CLOSE is an addition: it records why the session ended cleanly, immediately before the FINAL block.
+
+#### Motor events (motor builds only, PROVISIONAL)
+
+The logger built with `ORBITAL_MOTOR=1` (docs/USB_PROTOCOL.md, "Motor package") logs the motors as ordinary EVENT records on the same microsecond clock, so the format version stays 1 and every existing decoder reads these logs (older tools print the codes as `CODE_8` to `CODE_12`). The default build never writes them.
+
+- MOTOR_STATE at every state change (boot, arm, every sequence phase, every stop or fault, reset, disarm). The tables the argument indexes are in `motor_core.h` and `tools/daqlink/motor_proto.py`: states IDLE 0, ARMED 1, JOG 2, HOMING 3, APPROACH 4, DRILL 5, DWELL 6, RETRACT 7, DONE 8, STOPPED 9, FAULT 10; reasons none 0, stop_cmd 1, pc_lost 2, limit_top 3, limit_bottom 4, driver_alarm 5, force 6, force_sensor 7, soft_limit 8, estop 9, run_time 10, homing_failed 11, depth_reached 12, time_limit 13.
+- MOTOR_POS and MOTOR_RATE every 20 ms while either changed (so at 50 Hz while moving, nothing while still). Depth in um = steps x 5000 / 1600 with the PROVISIONAL 1600 pulses per rev and 5 mm lead (the segment header's `firmware.build` flags say which build wrote the log).
+- MOTOR_CMD for every motor request the Teensy acted on or refused (ops: motor_status 0, motor_hb 1, motor_arm 2, motor_disarm 3, motor_stop 4, motor_reset 5, motor_jog 6, motor_drill 7, motor_set 8, motor_start 9; results: ok 0, not_allowed 1, over_ceiling 2, bad_value 3, inputs 4, no_heartbeat 5, not_ready 6). Heartbeats are logged too (5 per second, 60 bytes per second).
+- MOTOR_PARAM for every accepted run parameter (indexes: home 0, start_um 1, depth_um 2, approach_ums 3, feed_ums 4, retract_ums 5, dwell_ms 6, time_ms 7, force_limit 8, drill 9, drill_dir 10, spinup_ms 11).
+
+Data rate: about 1.3 kB/s more while moving, about 0.1 kB/s at rest.
 
 ### Counter semantics
 

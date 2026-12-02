@@ -167,7 +167,15 @@ class TableParityTests(unittest.TestCase):
         self.assertIn('for (uint8_t addr = 0x08; addr <= 0x77; ++addr)', scan)
         self.assertIn('kImuWhoAmIReg = 0x0F', scan)
         self.assertIn('kNauRevisionReg = 0x1F', scan)
-        self.assertNotRegex(re.sub(r'//[^\n]*', '', scan), r'writeReg')     # the scan never writes a register
+        # The only register the scan writes is the NAU7802's PU_CTRL (reset and power-up before its
+        # REVISION_ID reads valid, bench 2026-12-01), and only for a device at 0x2A.
+        code = re.sub(r'//[^\n]*', '', scan)
+        writes = re.findall(r'writeReg\(([^;]*)\);', code)
+        self.assertTrue(writes)
+        for w in writes:
+            self.assertRegex(w, r'^bus, addr, kNauPuCtrl, ')
+        self.assertIn('if (addr == 0x2A) idOk = readNauRevision(bus, addr, id);', code)
+        self.assertEqual(code.count('readNauRevision('), 2)   # its definition and the 0x2A call
 
 
 class VectorTests(unittest.TestCase):

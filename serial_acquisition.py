@@ -26,7 +26,9 @@ import json
 RATE_WINDOW_S = 5.0
 COUNTER_KEYS = ['lines_received', 'samples_received', 'invalid_frames', 'crc_rejects', 'undecodable_lines',
                 'oversize_lines', 'packet_gaps', 'gap_events', 'device_resets', 'command_replies', 'command_lines_sent']
-REPLY_PREFIX = b'{"type":"reply"'   # firmware 0.4.0 command replies always start like this (tools/daqlink/proto.py)
+REPLY_PREFIX = b'{"type":"reply"'
+MOTOR_TELEMETRY_PREFIX = b'{"type":"reply","id":0,"op":"motor","status":"telemetry"'   # motor builds (motor.cpp)
+MOTOR_BUILD_WINDOW_S = 3.0   # a motor telemetry line this recent marks the connected logger as a motor build   # firmware 0.4.0 command replies always start like this (tools/daqlink/proto.py)
 
 
 def discover_ports():
@@ -93,6 +95,7 @@ class SerialAcquisition:
         self.taps=[];self.last_hello_line=None
         # Card commands (tools/daqlink): reply sinks get each CRC-checked reply payload (JSON bytes, no suffix).
         self.reply_sinks=[];self.write_lock=threading.Lock()
+        self.motor_telemetry_at=None   # receive time of the latest motor telemetry line (motor builds only)
         # Display-only orientation estimate from the raw IMU channels (imu_orientation.py). It reads the
         # validated sample values; nothing it computes goes into the stream, the recording or any file.
         self.orientation=OrientationTracker(clock=self.clock)
@@ -114,9 +117,19 @@ class SerialAcquisition:
         port. Refused unless a logger whose hello advertises enabled commands is connected. Nothing else in this
         module ever writes to the port."""
         from tools.daqlink.proto import parse_request
-        if not isinstance(line,bytes) or not line.endswith(b'\n') or parse_request(line[:-1])['error']!='none':
+        from tools.daqlink.motor_proto import parse_motor_request
+        if not isinstance(line,bytes) or not line.endswith(b'\n'):
             raise ValueError('Only a valid orbital-cmd request line can be sent')
+        motor=False
+        if parse_request(line[:-1])['error']!='none':
+            # Motor package ops (tools/daqlink/motor_proto.py): only to a logger that reported a motor build
+            # (its motor telemetry line), never to the default logger build.
+            if parse_motor_request(line[:-1])['error']!='none':
+                raise ValueError('Only a valid orbital-cmd request line can be sent')
+            motor=True
         with self.lock:
+            if motor and not self.motor_build():
+                raise ValueError('The connected firmware is not a motor build; motor commands are not sent')
             commands=self.definition.get('commands') if self.definition else None
             connection=self.connection
             if connection is None or self.state in {'DISCONNECTED','ERROR'}:raise ValueError('No USB device is connected')
@@ -125,6 +138,12 @@ class SerialAcquisition:
         with self.write_lock:
             connection.write(line)
         with self.lock:self.counters['command_lines_sent']+=1
+
+    def motor_build(self):
+        """True while the connected logger sends motor telemetry (firmware built with ORBITAL_MOTOR=1)."""
+        at=self.motor_telemetry_at
+        return (at is not None and self.clock()-at<=MOTOR_BUILD_WINDOW_S and self.connection is not None
+                and self.state not in {'DISCONNECTED','ERROR'})
 
     def add_tap(self,tap):
         with self.lock:self.taps.append(tap)
@@ -280,6 +299,7 @@ class SerialAcquisition:
             return False
         if not has_crc:return False
         self.counters['command_replies']+=1
+        if payload.startswith(MOTOR_TELEMETRY_PREFIX):self.motor_telemetry_at=self.clock()
         for sink in self.reply_sinks:
             try:sink(payload)
             except Exception as error:self._problem('Command reply handler error (ignored): '+str(error))
@@ -438,6 +458,7 @@ class SerialAcquisition:
                 self.source_origin=None;self.buffer=b'';self.session_bytes=0;self.last_hello_line=None
                 self.discard_until_newline=False;self.orientation.configure(None)
                 if self.preview_writer:self.preview_writer.close();self.preview_writer=None
+                self.motor_telemetry_at=None
                 self.session_id=uuid4().hex;self.connection=self.transport_factory(port,self.settings)
                 self.port=port;self.state='WAITING_MANIFEST';self.opened_at=self.clock();self.stop_event.clear()
                 self.thread=threading.Thread(target=self._loop,daemon=True);self.thread.start()

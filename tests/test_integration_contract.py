@@ -298,7 +298,7 @@ class UsbLinesAcceptedByHost(unittest.TestCase):
     def test_every_event_code_is_accepted_with_its_name(self):
         d = self.definition()
         codes = event_codes()
-        self.assertEqual(len(codes), 7)
+        self.assertEqual(len(codes), 12)   # 8 to 12: motor builds only
         for name, code in codes.items():
             for arg in (0, U32):
                 with self.subTest(event=name, arg=arg):

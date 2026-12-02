@@ -175,7 +175,7 @@ Optional fields (the host accepts lines without them, so older firmware keeps wo
 {"type":"event","boot_id":"<boot_id>","timestamp_us":24700123,"code":2,"arg":1}
 ```
 
-`code` is the integer `EventCode` from `firmware/orbital_daq_logger/log_format.h`: 1 BOOT, 2 MARK, 3 STOP, 4 HALL_EDGE, 5 SYNC_LED, 6 SD_ERROR, 7 CLOSE. The host also accepts the upper-case name as a string. `arg` is an unsigned integer whose meaning is in docs/LOG_FORMAT.md. MARK, STOP, CLOSE, BOOT and SD_ERROR appear in the run timeline; SD_ERROR is shown as a fault.
+`code` is the integer `EventCode` from `firmware/orbital_daq_logger/log_format.h`: 1 BOOT, 2 MARK, 3 STOP, 4 HALL_EDGE, 5 SYNC_LED, 6 SD_ERROR, 7 CLOSE, and in motor builds only 8 MOTOR_STATE (see "Motor package"; codes 9 to 12 go to the SD log only). The host also accepts the upper-case name as a string. `arg` is an unsigned integer whose meaning is in docs/LOG_FORMAT.md. MARK, STOP, CLOSE, BOOT and SD_ERROR appear in the run timeline; SD_ERROR is shown as a fault.
 
 ## Device reset
 
@@ -307,6 +307,91 @@ Base64 inside JSON lines stays (not a binary frame): a binary frame would carry 
 ### PC side
 
 `tools/daqlink/client.py` sends one request at a time, ignores replies with another id, and checks each data line (offset, length, CRC-32); when a line is lost it cancels the rest of that burst. `download.py` picks the requests from the hello's protocol (orbital-cmd/2: 1 MB bursts and the knobs if given; orbital-cmd/1: exactly the 0.4.0 requests, 128 kB bursts, no knobs; a knob for a /1 logger is refused on the PC before anything is sent), writes `SEG####.odl.part`, re-requests from the last good chunk when a line is lost (asking for smaller bursts if a burst makes no progress), sums the `done` stats into `download.json` (`teensy`, with `tuning`), checks the whole-file CRC-32 against the Teensy's (`file_crc`, or a `crc` request after a resumed download), and only then renames the file; `download.json` in the session folder records sizes and CRCs. Downloads go to the `sessions` folder next to the data folder (default `C:\Users\<name>\OrbitalDAQ\sessions`). In the app, `serial_acquisition.py` hands reply lines to the card client and keeps them out of the preview, the recordings and the bring-up taps; `send_command_line()` refuses anything that is not a valid request line, and any device whose hello does not advertise enabled commands.
+
+## Motor package (motor builds only, firmware 0.5.0-motor; PROVISIONAL, not run on hardware)
+
+The logger built with `ORBITAL_MOTOR=1` (`tools/compile_teensy_logger.py --variant motor`, `motor_nolimits`, or `motor_estop` once the hardware E-stop is wired) also drives the feed stepper and the drill driver (team decision 2026-12-01, setup A: one Teensy, one clock). Everything above stays the same in that build: the same lines, the same card commands, the same rules (no command stops or pauses logging, flashes or deletes a file). The default build (firmware 0.4.1) has no motor code at all; its HEX is bit-identical to the one before the motor package, and it answers every motor op `unknown_op`. Firmware: `motor_core.h` (state machine, `motor_core_impl.h`), `motor.h` (pins, step tick, telemetry, `motor_impl.h`), `motor_config.h` (pins, PROVISIONAL hardware settings and the hard ceilings). PC: `tools/daqlink/motor_proto.py` (Python twin of the parser and tables), `motor_sim.py` (Python twin of the state machine plus a SYNTHETIC rig), `motor_api.py` (the app's service).
+
+### Requests
+
+Same framing and JSON subset as the card commands. The Teensy tries its motor parser only for a line its card parser answered `unknown_op`, so card requests are checked exactly as before. Motor requests are never answered `busy`: they run at once, also during a download, and answer from their own buffer. Every valid motor request also counts as a heartbeat.
+
+| op | arguments | what the Teensy does |
+|---|---|---|
+| `motor_status` | none | `ok` with `config` (build, pins, pulses per rev, lead, limits/alarm/estop present or absent, `ena` wired or not wired, PC-loss policy, heartbeat timeout), `ceilings` and the current `params` |
+| `motor_hb` | none | heartbeat; the app sends one every 200 ms |
+| `motor_arm` | none | IDLE to ARMED: motion allowed, ENA output set to enable, axial tare taken. Needs a fresh heartbeat, E-stop and driver alarm healthy. With ENA not wired (the 2026-12-01 setup) the CL57T is enabled and holding whenever powered, armed or not |
+| `motor_disarm` | none | back to IDLE, drill off, ENA output set to disable (only releases the motor if ENA is wired; then the vertical carriage may slide). Never during motion; never clears a latched stop |
+| `motor_stop` | none | always accepted: latches STOPPED (`stop_cmd`), drill off, no more pulses, feed driver stays enabled |
+| `motor_reset` | none | STOPPED or FAULT to ARMED (or IDLE if disarmed), only with the E-stop and driver alarm healthy and a fresh heartbeat. An open limit switch is allowed, so the carriage can be jogged off it |
+| `motor_jog` | `dir` (`up` or `down`), `um` (distance), `ums` (speed) | a capped move, only when ARMED (or DONE) and nothing moves; refused toward an open limit switch, down while the axial force is over its limit, or outside the soft travel range |
+| `motor_drill` | `on` (0 or 1), optional `dir` (`fwd` or `rev`) | drill enable output on or off (speed from the driver's knob). On needs ARMED (or DONE); refused during a sequence (use STOP) |
+| `motor_set` | `name`, `value` | one run parameter (table below), refused during a sequence |
+| `motor_start` | none | the drilling sequence with the current parameters |
+
+Example: `{"type":"cmd","id":8,"op":"motor_jog","dir":"down","um":1000,"ums":500}*<crc>`
+
+Run parameters (integers; each is checked against its hard ceiling and refused above it, never clamped):
+
+| name | unit | allowed | power-up value |
+|---|---|---|---|
+| `home` | 0 or 1 | home to the top switch first (needs the limit switches) | 1 (0 in `motor_nolimits`) |
+| `start_um` | um below the run origin | 0 to 150000 | 0 |
+| `depth_um` | um below the run origin | 1 to 150000, deeper than `start_um` | 5000 |
+| `approach_ums` | um/s | 1 to 5000 | 1000 |
+| `feed_ums` | um/s | 1 to 1000 | 100 |
+| `retract_ums` | um/s | 1 to 5000 | 2000 |
+| `dwell_ms` | ms | 0 to 60000 | 1000 |
+| `time_ms` | ms, drill feed time limit | 1 to 600000 | 120000 |
+| `force_limit` | raw axial counts from the tare | 1 to 4000000 | 500000 |
+| `drill` | 0 or 1 | spindle on during the run | 1 |
+| `drill_dir` | 0 or 1 | 1 = reverse | 0 |
+| `spinup_ms` | ms | 0 to 10000 | 1500 |
+
+`motor_start` also refuses a run whose planned time (approach, spin-up, feed, dwell, retract, homing not counted) is over the 10 minute ceiling, and starts only with the bottom limit closed (and the top one unless homing).
+
+The sequence: HOMING (if `home`: up at 2 mm/s until the top switch opens, back off 1 mm at 0.5 mm/s until it closes; that point is 0) then APPROACH (to `start_um` at `approach_ums`) then DRILL (drill on, wait `spinup_ms`, feed to `depth_um` at `feed_ums`; after `time_ms` of feeding it goes straight to RETRACT with end reason `time_limit`) then DWELL (`dwell_ms`, drill on) then RETRACT (back to the run origin at `retract_ums`, drill on) then DONE (drill off, feed holding). Without homing the run origin is where the carriage stands at start.
+
+### Replies
+
+Reply lines like the card replies, with the motor op:
+
+```
+{"type":"reply","id":8,"op":"motor_jog","status":"ok","state":"JOG","reason":"none"}
+{"type":"reply","id":9,"op":"motor_jog","status":"error","error":"over_ceiling","detail":"um is above the jog ceiling","arg":"","state":"ARMED"}
+```
+
+Error codes: the parser's (`no_crc`, `bad_crc`, `too_long`, `malformed`, `bad_arg`, `disabled`), and `not_allowed` (wrong state), `over_ceiling` (above a hard ceiling), `bad_value` (below the minimum, not 0 or 1, inconsistent), `inputs` (E-stop, driver alarm, limit switch or force in the way), `no_heartbeat` (no motor request in the last second), `not_ready` (feed driver enabled less than 300 ms ago).
+
+### Motor telemetry (10 Hz)
+
+A reply line with id 0 and op `motor`, so a host older than the motor package hands it to its command sinks, whose clients ignore unknown ops; it is never counted as an invalid frame:
+
+```
+{"type":"reply","id":0,"op":"motor","status":"telemetry","t":24681000,"seq":17,"state":"DRILL","reason":"none","last_reason":"stop_cmd","end":"none","homed":true,"pos":3200,"pos_um":10000,"depth_um":10000,"target":3840,"rate":100,"feed_en":true,"drill":true,"drill_rev":false,"in":{"top":"ok","bottom":"ok","alarm":"absent","estop":"absent"},"force":{"check":true,"tare":12000,"delta":2100,"limit":500000},"hb_ms":120,"pc_loss":"stop","run_ms":4100}
+```
+
+| field | meaning |
+|---|---|
+| `t` | the logger's 64-bit microsecond clock (the same clock as every sample) |
+| `seq` | telemetry line counter |
+| `state`, `reason` | IDLE, ARMED, JOG, HOMING, APPROACH, DRILL, DWELL, RETRACT, DONE, STOPPED, FAULT; why STOPPED or FAULT (`stop_cmd`, `pc_lost`, `limit_top`, `limit_bottom`, `driver_alarm`, `force`, `force_sensor`, `soft_limit`, `estop`, `run_time`, `homing_failed`), else `none` |
+| `last_reason`, `end` | the latest stop reason (kept after reset); how the last run ended (`depth_reached`, `time_limit`, or a stop reason) |
+| `homed`, `pos`, `pos_um`, `depth_um`, `target` | homed since arm; position in steps and um (down positive; 0 = home, or power-up when not homed); depth below the run origin; target of the current move in steps |
+| `rate` | commanded feed rate, um/s, down positive |
+| `feed_en`, `drill`, `drill_rev` | the output states |
+| `in` | each input `ok`, `tripped` or `absent` (not configured in this build) |
+| `force` | `check` (on when the axial ADC had a fresh sample at arm), `tare`, `delta` (latest count minus tare), `limit` |
+| `hb_ms`, `pc_loss` | time since the last motor request (-1 before the first); the PC-loss policy |
+| `run_ms` | time since the sequence started (0 when not running) |
+
+The motor build also sends a MOTOR_STATE event line (code 8) at every state change; the other motor events go to the SD log only (LOG_FORMAT.md, "Motor events").
+
+### Stops and PC loss
+
+- The step tick (20 kHz, `motor_impl.h`) checks every stop source on every tick: configured E-stop input, driver alarm (when configured), PC loss, limit switch in the direction of motion (or any limit during a run), soft travel range, axial force over the run's limit while moving down or drilling (and axial sample older than 250 ms), run time over 10 minutes. Each latches STOPPED (STOP, PC loss) or FAULT (the rest) with drill off and no pulses, while the feed driver stays enabled so the vertical carriage holds.
+- PC loss: no motor request for 1 s (`kHeartbeatTimeoutMs`). The app's server sends `motor_hb` every 200 ms, but only while a window of the app with the STOP button is open (its page heartbeat every 500 ms, 3 s window). Policy `stop` (the only one allowed without a hardware E-stop input): any state except IDLE latches STOPPED `pc_lost`. Policy `continue` (the team's stated preference) is accepted by the firmware only when an E-stop sense input is configured (a compile-time check).
+- Logging never stops for anything motor-related, and a motor stop never touches the logger.
 
 ## orbital-daq/1 (legacy)
 

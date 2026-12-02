@@ -21,6 +21,9 @@
 #include "ring.h"
 #include "sd_writer.h"
 #include "usb_link.h"
+#if ORBITAL_MOTOR
+#include "motor.h"
+#endif
 
 namespace cmd {
 
@@ -85,6 +88,13 @@ DMAMEM uint8_t s_cfg[cmdp::kMaxConfigBytes];
 DMAMEM uint8_t s_data[kDataBytes] __attribute__((aligned(32)));
 Out s_main = {s_mainBuf, sizeof(s_mainBuf), 0, false, 0};
 Out s_quick = {s_quickBuf, sizeof(s_quickBuf), 0, false, 0};
+#if ORBITAL_MOTOR
+// Motor build: replies to motor requests have their own buffer, so a motor request (STOP above all) is read
+// and acted on even while a download's data line waits for USB room in s_main.
+DMAMEM char s_motorBuf[1536];
+Out s_motor = {s_motorBuf, sizeof(s_motorBuf), 0, false, 0};
+cmdp::MotorRequest s_mreq;
+#endif
 
 uint32_t s_rxLen = 0;
 bool s_rxDiscard = false;
@@ -587,6 +597,29 @@ void putConfig(const cmdp::Request &r) {
 void handleLine(const char *line, uint32_t len) {
   const uint8_t err = cmdp::parse(line, len, s_req, s_cfg);
   const cmdp::Request &r = s_req;
+#if ORBITAL_MOTOR
+  // Not a card op: try the motor ops (cmd_proto.h parseMotor). Motor requests are never "busy": they run at
+  // once, whatever job is running, and answer in their own buffer.
+  if (err == cmdp::kErrUnknownOp) {
+    const uint8_t merr = cmdp::parseMotor(line, len, s_mreq);
+    if (merr != cmdp::kErrUnknownOp) {
+      if (merr != cmdp::kErrNone) {
+        queue(s_motor, motor::replyError(s_mreq.id, s_mreq.op < cmdp::kMOpCount ? cmdp::kMotorOpNames[s_mreq.op] : "?",
+                                         cmdp::kErrorNames[merr], cmdp::kErrorText[merr], s_mreq.badArg, s_motor.buf,
+                                         s_motor.cap));
+        s_rejected++;
+      } else if (!s_enabled) {
+        queue(s_motor, motor::replyError(s_mreq.id, cmdp::kMotorOpNames[s_mreq.op], cmdp::kErrorNames[cmdp::kErrDisabled],
+                                         cmdp::kErrorText[cmdp::kErrDisabled], "", s_motor.buf, s_motor.cap));
+        s_rejected++;
+      } else {
+        queue(s_motor, motor::handle(s_mreq, s_motor.buf, s_motor.cap));
+        s_ok++;
+      }
+      return;
+    }
+  }
+#endif
   if (err != cmdp::kErrNone) {
     replyError(s_quick, r.id, r.op, err, r.badArg, nullptr);
     return;
@@ -607,7 +640,11 @@ void handleLine(const char *line, uint32_t len) {
     s_ok++;
     return;
   }
+#if ORBITAL_MOTOR
+  if (s_job != Job::kNone || s_main.pending) {   // motor build: input is also read while s_main waits
+#else
   if (s_job != Job::kNone) {
+#endif
     replyError(s_quick, r.id, r.op, cmdp::kErrBusy, "", nullptr);
     return;
   }
@@ -667,7 +704,11 @@ void service() {
   if (!s_started) return;
   // A reply nobody reads for kStallUs is dropped together with its job (the PC went away mid-command).
   const uint64_t t0 = clk::nowUs();
+#if ORBITAL_MOTOR
+  Out *const outs[3] = {&s_motor, &s_quick, &s_main};
+#else
   Out *const outs[2] = {&s_quick, &s_main};
+#endif
   for (Out *o : outs) {
     if (o->pending && !tryFlush(*o) && t0 - o->since > kStallUs) {
       o->pending = false;
@@ -677,12 +718,23 @@ void service() {
       }
     }
   }
+#if ORBITAL_MOTOR
+  // Motor build: requests are read whenever the motor and quick replies are out, even while a job's line
+  // waits in s_main, so a STOP is acted on mid-download (a card request meanwhile is answered busy).
+  if (!s_motor.pending && !s_quick.pending) readInput();
+  if (s_quick.pending || s_main.pending) return;
+  if (s_job != Job::kNone && s_jobGen != sdw::mountGeneration()) {
+    jobError(cmdp::kErrReadFailed, "the logger restarted the microSD card during the command");
+    return;
+  }
+#else
   if (s_quick.pending || s_main.pending) return;   // one reply at a time; requests wait in the USB buffer
   if (s_job != Job::kNone && s_jobGen != sdw::mountGeneration()) {
     jobError(cmdp::kErrReadFailed, "the logger restarted the microSD card during the command");
     return;
   }
   readInput();
+#endif
   bool stepped = false;
   while (s_job != Job::kNone && !s_main.pending && !s_quick.pending) {
     const uint32_t used = ring::used();
@@ -715,3 +767,10 @@ uint32_t pauses() { return s_pauses; }
 uint32_t aborted() { return s_aborted; }
 
 }  // namespace cmd
+
+#if ORBITAL_MOTOR
+// The motor package (motor.h, motor_core.h) is compiled here, in the motor build only. It is not a .cpp file of its
+// own so that the default build links exactly the same objects and stays bit-identical (motor_impl.h).
+#include "motor_core_impl.h"
+#include "motor_impl.h"
+#endif

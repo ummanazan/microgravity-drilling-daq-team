@@ -14,7 +14,8 @@
 // The old data-ready interrupt path (INT1 / DRDY wires) was removed on 2026-11-22: the delivered
 // breakouts have those pins as bare holes and nothing can be soldered yet. It is in Git history.
 //
-// No motor, step, direction or enable outputs exist in this firmware. Since 0.4.0 bytes from the host
+// No motor, step, direction or enable outputs exist in the default build (ORBITAL_MOTOR=0); the motor build
+// adds them (motor_config.h). Since 0.4.0 bytes from the host
 // are read only by cmd_link.cpp, as requests from a short allowlist (cmd_proto.h; orbital-cmd/2 since 0.4.1).
 #pragma once
 
@@ -29,6 +30,11 @@
 #ifndef ORBITAL_DRILL_IMU_SPI
 #define ORBITAL_DRILL_IMU_SPI 0
 #endif
+// ORBITAL_MOTOR=1: the motor package (feed stepper, drill driver, limits; motor_config.h, motor.h). The default
+// build leaves it 0 and compiles no motor code at all.
+#ifndef ORBITAL_MOTOR
+#define ORBITAL_MOTOR 0
+#endif
 
 #define ORBITAL_STR2(x) #x
 #define ORBITAL_STR(x) ORBITAL_STR2(x)
@@ -38,11 +44,25 @@ namespace cfg {
 // ---------------------------------------------------------------------------
 // Identity
 constexpr const char *kFirmwareName = "orbital-daq-logger";
+#if ORBITAL_MOTOR
+constexpr const char *kFirmwareVersion = "0.5.0-motor";   // the motor build; the default build stays 0.4.1
+#else
 constexpr const char *kFirmwareVersion = "0.4.1";
+#endif
 constexpr const char *kDeviceId = "TEENSY41-ORBITAL-LOGGER";
 constexpr const char *kBuildFlags = "ORBITAL_SYNTH=" ORBITAL_STR(ORBITAL_SYNTH)
                                     " ORBITAL_STALL_TEST=" ORBITAL_STR(ORBITAL_STALL_TEST)
-                                    " ORBITAL_DRILL_IMU_SPI=" ORBITAL_STR(ORBITAL_DRILL_IMU_SPI);
+                                    " ORBITAL_DRILL_IMU_SPI=" ORBITAL_STR(ORBITAL_DRILL_IMU_SPI)
+#if ORBITAL_MOTOR
+                                    " ORBITAL_MOTOR=" ORBITAL_STR(ORBITAL_MOTOR)
+#ifdef ORBITAL_MOTOR_LIMITS
+                                    " ORBITAL_MOTOR_LIMITS=" ORBITAL_STR(ORBITAL_MOTOR_LIMITS)
+#endif
+#ifdef ORBITAL_MOTOR_ESTOP
+                                    " ORBITAL_MOTOR_ESTOP=" ORBITAL_STR(ORBITAL_MOTOR_ESTOP)
+#endif
+#endif
+                                    ;
 constexpr bool kSynthetic = ORBITAL_SYNTH != 0;
 constexpr bool kStallTest = ORBITAL_STALL_TEST != 0;
 constexpr bool kDrillOnSpi = ORBITAL_DRILL_IMU_SPI != 0;

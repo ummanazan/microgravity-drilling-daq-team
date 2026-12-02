@@ -66,7 +66,7 @@ So the host side and the logger's plumbing are reusable today. The firmware's se
 
 ## Firmware builds
 
-The build and flash tools accept four variants of the logger (`tools/compile_teensy_logger.py`, `tools/flash_teensy_logger.py`). Each is the same source compiled with different flags (`config.h`).
+The flash tool accepts four variants of the logger (`tools/flash_teensy_logger.py --variant`); the compile tool (`tools/compile_teensy_logger.py`) also builds the three motor variants, which are flashed only with `--hex`. Each is the same source compiled with different flags (`config.h`).
 
 | Build | What it does | When to flash it | What it proves or is for | Run on the real board? |
 |---|---|---|---|---|
@@ -74,6 +74,7 @@ The build and flash tools accept four variants of the logger (`tools/compile_tee
 | `synth` | Every source generated inside the Teensy (SYNTHETIC), through the same ring, packer and SD path; drill IMU described at 1,666 Hz | Stage A: bare Teensy and SD card, nothing wired | The clock, the ring buffer, the SD writer and the USB link, without any sensor | Yes, as firmware 0.1.0 on 2026-11-22: 43.7 minutes, 7,725,035 records, zero loss. The current 0.4.1 synth build is not recorded as run on the board |
 | `stall_synth` | `synth`, plus the SD writer stops for 250 ms every 10 s on purpose | The Stage A stall test | That the ring buffer absorbs SD pauses without losing records | No |
 | `drill_spi` | Drill IMU on SPI at 1,666 Hz, still polled (every 200 us); everything else as `default` | Only after the drill IMU board is soldered | The flight drill-IMU rate | No (needs soldering) |
+| `motor`, `motor_nolimits`, `motor_estop` | `default` plus the motor package (feed stepper and drill, firmware 0.5.0-motor): with both limit switches, without them, or with both plus the E-stop sense input on pin 27 | Motor stages M1 to M4, each with a team go-ahead ([LAB_WALKTHROUGH.md](LAB_WALKTHROUGH.md#walkthrough-3-motors-simulation-then-stages-m0-to-m4)) | Feed jog, homing, the drilling sequence and every stop path | No: tested on the PC against a simulated rig only |
 | `teensy_usb_link_probe` | An early separate sketch: sends MCU uptime and loop interval at 20 Hz in the old `orbital-daq/1` format; no sensors, no SD card | Not for bench work; the logger replaced it | Historical: the first USB link test | No flash recorded. Compiled on 2026-11-08; `tools/compile_teensy_probe.py` still builds it |
 
 To see which build is on the board, run `listen` and read its `Hello` line: it shows the firmware version (for example `orbital-daq-logger/0.4.1`) and the provenance, `LIVE` for `default` and `drill_spi`, `SYNTHETIC` for `synth` and `stall_synth`. Within each pair, the drill IMU's `source_rate_hz` in the hello (833 or 1,666) tells `default` from `drill_spi`, and the `firmware.build` field of the SD log header lists the exact flags, which is the only place `stall_synth` shows.
@@ -231,7 +232,7 @@ What is not proven yet:
 - The ACS37800 power sensor and the RPM/Hall input are untested.
 - The soldered configuration (`drill_spi`, drill IMU at 1,666 Hz) has not run.
 - The Stage A power-cut and stall tests have not run.
-- There is no motor control, drilling sequence or E-stop. The firmware drives no motor, step, direction or enable pin. Motor commands will need a hardware E-stop that works without the PC or the Teensy, limits enforced on the Teensy, and a link watchdog.
+- Motor control and the drilling sequence exist only as a separate build (`ORBITAL_MOTOR=1`, 2026-12-01), tested on the PC against a simulated rig; it has never been flashed or wired, and there is no hardware E-stop yet. The default build drives no motor, step, direction or enable pin and is bit-identical to 0.4.1. See [USB_PROTOCOL.md, motor package](USB_PROTOCOL.md#motor-package-motor-builds-only-firmware-050-motor-provisional-not-run-on-hardware) and the motor rows of [DESIGN_CHOICES.md](DESIGN_CHOICES.md).
 
 Known limits of what is built:
 

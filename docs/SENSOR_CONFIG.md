@@ -26,7 +26,7 @@ Code: `firmware/orbital_daq_logger/daqconfig.cpp` (parser, checks, defaults, mat
 | Address | Read | Result |
 |---|---|---|
 | 0x6A, 0x6B | WHO_AM_I (register 0x0F) | 0x6B: `ISM330DHCX` (ST DS13012 Table 40). 0x6C: `LSM6DSO-family IMU, unsupported`. Anything else or no answer: `unknown device` |
-| 0x2A | REVISION_ID (register 0x1F) | low four bits 1111: `NAU7802`, else `unknown device` |
+| 0x2A | REVISION_ID (register 0x1F), read after a register reset and digital power-up (PU_CTRL), and once more after analog power-up if needed: the chip does not report its revision while asleep (found on the bench 2026-12-01) | low four bits 1111: `NAU7802`, else `unknown device` |
 | 0x60 to 0x6F (not 0x6A/0x6B) | nothing | `assumed ACS37800 (no ID register)` |
 | any other | nothing | `unknown device` |
 

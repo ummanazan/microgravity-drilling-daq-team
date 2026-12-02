@@ -523,21 +523,159 @@ HEX = ':020000040000FA\n:0400000001020304F2\n:00000001FF\n'
 
 
 class FlashOffWindowsTests(unittest.TestCase):
-    def test_flash_script_refuses_off_windows_and_runs_nothing(self):
+    def test_flash_script_refuses_where_no_toolchain_is_pinned_and_runs_nothing(self):
         calls = []
         out = io.StringIO()
-        with mock.patch.object(flash, 'sys', SimpleNamespace(platform='darwin')), \
+        with mock.patch.object(flash, 'sys', SimpleNamespace(platform='linux')), \
                 mock.patch.object(flash, 'core_paths', side_effect=AssertionError('toolchain looked up')):
             rc = flash.main(['--variant', 'synth', '--i-have-the-board'], runner=lambda *a, **k: calls.append(a),
                             builder=calls.append, input_fn=calls.append, say=lambda s: out.write(s + '\n'))
         self.assertEqual(rc, flash.EXIT_REFUSED)
         self.assertEqual(calls, [])
         self.assertIn('REFUSED', out.getvalue())
-        self.assertIn('Windows PC', out.getvalue())
+        self.assertIn('Windows and macOS only', out.getvalue())
 
 
-@unittest.skipUnless(sys.platform == 'win32', 'uses the Teensy core installed in .tools/arduino, which only Windows '
-                                              'sets up (compiling and flashing stay on Windows for now)')
+def fake_core(folder, exe_suffix=''):
+    """A Teensy core folder shaped like the installed 1.62.0 (platform.txt upload recipe, boards.txt,
+    teensy-tools/teensy_post_compile), so the flash script's plan and command can be tested anywhere."""
+    tools = Path(folder) / 'arduino'
+    teensy = tools / 'data' / 'packages' / 'teensy'
+    platform = teensy / 'hardware' / 'avr' / '1.62.0'
+    platform.mkdir(parents=True)
+    (platform / 'platform.txt').write_text(
+        'tools.teensyloader.cmd.path={runtime.tools.teensy-tools.path}\n'
+        'tools.teensyloader.upload.pattern="{cmd.path}/teensy_post_compile" "-file={build.project_name}" '
+        '"-path={build.path}" "-tools={cmd.path}" "-board={build.board}" -reboot "-port={serial.port}" '
+        '"-portlabel={serial.port.label}" "-portprotocol={serial.port.protocol}"\n', encoding='utf-8')
+    (platform / 'boards.txt').write_text('teensy41.upload.tool=teensyloader\nteensy41.build.board=TEENSY41\n',
+                                         encoding='utf-8')
+    loader = teensy / 'tools' / 'teensy-tools' / '1.62.0'
+    loader.mkdir(parents=True)
+    (loader / ('teensy_post_compile' + exe_suffix)).write_bytes(b'fake uploader')
+    (tools / 'toolchain-receipt.json').write_text(json.dumps({'teensy_core_version': '1.62.0'}), encoding='utf-8')
+    return tools
+
+
+class FlashOnMacTests(unittest.TestCase):
+    """The flash script on macOS (platform patched) against a fake Teensy core: the same plan, the same two
+    safety questions, the core's upload recipe with a /dev/cu. port, and --hex for a HEX built elsewhere.
+    The uploader is mocked; nothing is flashed."""
+    PORT = '/dev/cu.usbmodem14201'
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.tools = fake_core(self.root)
+        self.fw = self.root / 'fw'
+        self.fw.mkdir()
+        (self.fw / 'a.cpp').write_text('int x;', encoding='utf-8')
+        art = self.root / 'art'
+        art.mkdir()
+        self.hex = art / 'orbital_daq_logger.ino.hex'
+        self.hex.write_text(HEX, encoding='ascii')
+        self.receipt = self.root / 'receipt.json'
+        self.receipt.write_text(json.dumps({
+            'source_files': [{'path': 'fw/a.cpp', 'sha256': flash.sha256(self.fw / 'a.cpp')}],
+            'builds': [{'variant': 'synth', 'wextra': False, 'returncode': 0, 'warnings_own_files': [],
+                        'artifacts': [{'path': 'art/orbital_daq_logger.ino.hex', 'sha256': flash.sha256(self.hex)}]}]}),
+            encoding='utf-8')
+        self.calls = []
+        patcher = mock.patch.object(flash, 'sys', SimpleNamespace(platform='darwin', path=sys.path))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def runner(self, cmd, **kw):
+        self.calls.append(('run', cmd, kw))
+        return SimpleNamespace(returncode=0, stdout='SYNTHETIC mocked uploader output', stderr='')
+
+    def main(self, argv, answers=('yes', 'no'), tools=None):
+        it = iter(answers)
+        out = io.StringIO()
+
+        def ask(prompt):
+            self.calls.append(('ask', prompt))
+            return next(it)
+        rc = flash.main(argv + ['--out', str(self.root / 'out')], runner=self.runner, input_fn=ask,
+                        builder=lambda v: self.calls.append(('build', v)), say=lambda s: out.write(s + '\n'),
+                        tools=tools or self.tools, receipt_path=self.receipt, root=self.root, firmware_dir=self.fw)
+        return rc, out.getvalue()
+
+    def test_plan_only_without_the_flag(self):
+        rc, out = self.main(['--variant', 'synth'])
+        self.assertEqual(rc, flash.EXIT_REFUSED)
+        self.assertEqual(self.calls, [])
+        self.assertIn('teensy_post_compile', out)
+        self.assertIn('no --port given', out)
+        self.assertFalse((self.root / 'out').exists())
+
+    def test_confirmed_flash_uses_the_core_recipe_with_a_cu_port(self):
+        rc, out = self.main(['--variant', 'synth', '--i-have-the-board', '--port', self.PORT])
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([c[0] for c in self.calls], ['ask', 'ask', 'run'])
+        self.assertIn('USB cable the ONLY power source', self.calls[0][1])
+        self.assertIn('motor driver', self.calls[1][1])
+        cmd = self.calls[-1][1]
+        self.assertEqual(Path(cmd[0]).name, 'teensy_post_compile')                 # no .exe on a Mac
+        self.assertTrue(Path(cmd[0]).is_relative_to(self.tools.resolve()))
+        for arg in ('-file=orbital_daq_logger.ino', '-board=TEENSY41', '-reboot', f'-port={self.PORT}',
+                    f'-portlabel={self.PORT}', '-portprotocol=serial'):
+            self.assertIn(arg, cmd)
+        staging = Path(next(a for a in cmd if a.startswith('-path='))[6:])
+        record = json.loads((staging / 'flash_record.json').read_text(encoding='utf-8'))
+        self.assertEqual((record['platform'], record['prebuilt_hex']), ('darwin', False))
+        self.assertIn('.venv/bin/python -m tools.bringup ports', out)
+
+    def test_wrong_safety_answers_refuse(self):
+        rc, out = self.main(['--variant', 'synth', '--i-have-the-board'], ('yes', 'yes'))
+        self.assertEqual(rc, flash.EXIT_REFUSED)
+        self.assertNotIn('run', [c[0] for c in self.calls])
+
+    def test_missing_toolchain_points_at_setup_command(self):
+        rc, out = self.main(['--variant', 'synth', '--i-have-the-board'], tools=self.root / 'none')
+        self.assertEqual(rc, 2)
+        self.assertEqual(self.calls, [])
+        self.assertIn('Setup.command --firmware', out)
+
+    def test_prebuilt_hex_prints_its_sha256_and_checks_an_expected_one(self):
+        other = self.root / 'elsewhere' / 'motor.hex'
+        other.parent.mkdir()
+        other.write_text(HEX, encoding='ascii')
+        digest = flash.sha256(other)
+        rc, out = self.main(['--hex', str(other)])                                # plan only
+        self.assertEqual(rc, flash.EXIT_REFUSED)
+        self.assertIn(f'SHA-256: {digest}', out)
+        self.assertIn('prebuilt HEX', out)
+        rc, out = self.main(['--hex', str(other), '--hex-sha256', '0' * 64, '--i-have-the-board'])
+        self.assertEqual(rc, flash.EXIT_REFUSED)
+        self.assertEqual(self.calls, [])                                          # refused before any question
+        rc, out = self.main(['--hex', str(other), '--hex-sha256', digest.upper(), '--i-have-the-board'])
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([c[0] for c in self.calls], ['ask', 'ask', 'run'])        # same questions, no build
+        staging = Path(next(a for a in self.calls[-1][1] if a.startswith('-path='))[6:])
+        self.assertEqual(flash.sha256(staging / 'orbital_daq_logger.ino.hex'), digest)
+        self.assertTrue(staging.name.startswith('flash-hex-'))
+        record = json.loads((staging / 'flash_record.json').read_text(encoding='utf-8'))
+        self.assertEqual((record['prebuilt_hex'], record['variant'], record['sha256']), (True, None, digest))
+
+    def test_prebuilt_hex_must_be_valid_and_excludes_rebuild(self):
+        bad = self.root / 'bad.hex'
+        bad.write_text(':0400000001020304F2\n', encoding='ascii')               # no end-of-file record
+        rc, out = self.main(['--hex', str(bad), '--i-have-the-board'])
+        self.assertEqual(rc, 2)
+        self.assertIn('truncated', out)
+        rc, _ = self.main(['--hex', str(self.hex), '--rebuild'])
+        self.assertEqual(rc, 2)
+        self.assertEqual(self.calls, [])
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            self.main(['--hex', str(self.hex), '--variant', 'synth'])          # one or the other
+
+
+@unittest.skipUnless(sys.platform == 'win32', 'uses the Teensy core and the recorded HEX files in .tools/arduino of '
+                                              'the Windows PC; FlashOnMacTests covers macOS with a fake core')
 class FlashTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -659,8 +797,17 @@ class RehearsalTests(unittest.TestCase):
         rc = rehearse.main(['--quick'], say=lines.append)
         text = '\n'.join(lines)
         self.assertEqual(rc, 0, text)
-        self.assertIn('REHEARSAL: PASS (16/16 steps passed)', text)
+        self.assertIn('REHEARSAL: PASS (17/17 steps passed)', text)
         self.assertIn('SYNTHETIC REHEARSAL', text)
+
+    def test_flash_plan_step_on_a_mac_without_firmware_tools_passes_and_runs_nothing(self):
+        mac = SimpleNamespace(platform='darwin', path=sys.path)
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(rehearse, 'sys', mac), \
+                mock.patch.object(flash, 'sys', mac), mock.patch.object(flash, 'TOOLS', Path(folder) / 'none'), \
+                mock.patch.object(flash, 'core_paths', side_effect=FileNotFoundError('no toolchain-receipt.json')):
+            ok, text = rehearse.Rehearsal(Path(folder), quick=True, say=lambda *a: None).flash_plan()
+        self.assertTrue(ok, text)
+        self.assertIn('not set up on this Mac', text)
 
 
 if __name__ == '__main__':

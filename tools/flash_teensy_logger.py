@@ -4,25 +4,36 @@ WRITTEN BUT NOT RUN by its author: it is for a team member to run with the board
 2026-11-15: USB power only, no motor driver connected). Without --i-have-the-board it only
 prints the plan and executes nothing (not even a compile).
 
+Runs on Windows and macOS (Apple silicon or Intel) with the toolchain tools/setup_firmware_tools.py put
+in .tools/arduino; anywhere else it refuses and runs nothing.
+
 What it does, in order:
   1. Picks the HEX for --variant (synth, stall_synth, default, drill_spi). It reuses the artifact
      recorded in docs/firmware-logger-build.json when the firmware sources still match the receipt
      and the file's SHA-256 matches; otherwise it rebuilds that variant with
      tools/compile_teensy_logger.py (loader hook disabled, nothing uploaded during the build).
+     Or, with --hex FILE instead of --variant, it takes a HEX built elsewhere (for example another
+     build of the compile tool): it checks the Intel HEX records, prints the file's SHA-256 and, with
+     --hex-sha256, refuses unless the file has exactly that hash. Nothing is rebuilt then.
   2. Shows the exact HEX path, size and SHA-256, and the exact upload command.
   3. Refuses unless --i-have-the-board is given and you answer the two safety questions (powered by
      USB only; no motor driver connected).
   4. Copies the HEX into a fresh staging folder, checks its hash again, and runs the installed Teensy
      core's upload recipe: platform.txt tools.teensyloader.upload.pattern, i.e.
      teensy_post_compile -file=<name> -path=<staging> -tools=<teensy-tools> -board=TEENSY41 -reboot
-     [-port=COMx -portlabel=COMx -portprotocol=serial]. This is the same command the Arduino IDE and
-     arduino-cli upload run for a Teensy: teensy_post_compile hands the HEX to the Teensy Loader
-     (teensy.exe), which asks the board to reboot into its bootloader and programs it. If the board
-     does not reboot by itself, press the white button on the Teensy once.
+     [-port=<port> -portlabel=<port> -portprotocol=serial]. This is the same command the Arduino IDE
+     and arduino-cli upload run for a Teensy: teensy_post_compile hands the HEX to the Teensy Loader
+     (teensy.exe on Windows, Teensy.app on macOS), which asks the board to reboot into its bootloader
+     and programs it. If the board does not reboot by itself, press the white button on the Teensy once.
 
-Usage (from the repo folder):
+Usage (from the repo folder), Windows:
   .venv\\Scripts\\python.exe tools\\flash_teensy_logger.py --variant synth              (plan only)
   .venv\\Scripts\\python.exe tools\\flash_teensy_logger.py --variant synth --i-have-the-board [--port COM5]
+macOS (Terminal):
+  .venv/bin/python tools/flash_teensy_logger.py --variant synth                         (plan only)
+  .venv/bin/python tools/flash_teensy_logger.py --variant synth --i-have-the-board [--port /dev/cu.usbmodem...]
+A HEX built elsewhere (either system):
+  ... tools/flash_teensy_logger.py --hex path/to/file.hex [--hex-sha256 <64 hex digits>] [--i-have-the-board]
 """
 import argparse
 import hashlib
@@ -55,6 +66,7 @@ VARIANT_PURPOSE = {
 }
 FLASH_BYTES = 8126464
 EXIT_REFUSED = 3
+SUPPORTED = ('win32', 'darwin')     # where tools/setup_firmware_tools.py pins a toolchain
 
 
 class FlashError(RuntimeError):
@@ -191,6 +203,13 @@ def build_variant(variant):
     return {'path': path, 'sha256': sha256(path), 'bytes': path.stat().st_size, 'built_now': True}
 
 
+def _here():
+    """(python, setup, example port) as help text writes them on this system."""
+    if sys.platform == 'win32':
+        return '.venv\\Scripts\\python.exe', 'Setup.cmd', 'COM5'
+    return '.venv/bin/python', 'Setup.command', '/dev/cu.usbmodem123456701'
+
+
 def _confirm(input_fn, say):
     say('')
     say('SAFETY (team rule, 2026-11-15): flashing is approved only on USB power with no motor driver.')
@@ -204,43 +223,81 @@ def _confirm(input_fn, say):
 def main(argv=None, runner=subprocess.run, input_fn=input, builder=build_variant, say=print, tools=TOOLS,
          receipt_path=RECEIPT, root=ROOT, firmware_dir=FIRMWARE):
     ap = argparse.ArgumentParser(description='Flash the orbital DAQ logger with the Teensy core uploader.')
-    ap.add_argument('--variant', required=True, choices=sorted(VARIANT_DEFINES))
-    ap.add_argument('--port', help='Teensy serial port (COMx) if it already runs USB serial firmware; optional')
+    which = ap.add_mutually_exclusive_group(required=True)
+    which.add_argument('--variant', choices=sorted(VARIANT_DEFINES))
+    which.add_argument('--hex', help='flash this prebuilt Intel HEX file instead of a recorded variant build')
+    ap.add_argument('--hex-sha256', help='with --hex: refuse unless the file has exactly this SHA-256')
+    ap.add_argument('--port', help='Teensy serial port (COM5 on Windows, /dev/cu.usbmodem... on a Mac) if it already '
+                                   'runs USB serial firmware; optional')
     ap.add_argument('--rebuild', action='store_true', help='compile the variant even if a verified HEX exists')
     ap.add_argument('--i-have-the-board', action='store_true',
                     help='the Teensy is in hand on USB power with no motor driver; without this nothing runs')
     ap.add_argument('--out', help='folder for the flash record JSON (default: your home OrbitalDAQ-bringup folder)')
     args = ap.parse_args(argv)
 
-    if sys.platform != 'win32':
-        # The pinned arduino-cli and Teensy core (tools/setup_firmware_tools.py) are the Windows builds.
-        say(f'REFUSED: compiling and flashing the Teensy run on a Windows PC for now (the pinned Teensy toolchain is '
-            f'the Windows build; this is {sys.platform}). Nothing was compiled, copied or uploaded.')
-        say('Flash on the Windows PC, then use this computer for the checks, live view and downloads.')
+    if sys.platform not in SUPPORTED:
+        # tools/setup_firmware_tools.py pins the arduino-cli and Teensy core builds for Windows and macOS only.
+        say(f'REFUSED: compiling and flashing the Teensy are set up on Windows and macOS only (this is '
+            f'{sys.platform}). Nothing was compiled, copied or uploaded.')
+        say('Flash on the Windows PC or the Mac, then use this computer for the checks, live view and downloads.')
         return EXIT_REFUSED
+    python, setup_name, example = _here()
+    if args.hex_sha256 and not args.hex:
+        say('flash: --hex-sha256 goes with --hex')
+        return 2
+    if args.hex and args.rebuild:
+        say('flash: --rebuild goes with --variant (a --hex file is flashed as it is)')
+        return 2
     try:
         core = core_paths(tools)
     except (OSError, KeyError, ValueError, FlashError) as error:
         say(f'flash: cannot use the Teensy core: {error}')
+        say(f'       Set up the firmware tools first: {setup_name} --firmware (or {python} '
+            'tools/setup_firmware_tools.py), then run this again.')
         return 2
-    artifact, reason = (None, 'rebuild requested') if args.rebuild else find_artifact(args.variant, receipt_path, root,
-                                                                                     firmware_dir)
-    say(f'Variant: {args.variant} ({VARIANT_PURPOSE[args.variant]}); defines {VARIANT_DEFINES[args.variant] or "none"}')
-    if artifact:
+    label = args.variant or 'hex'
+    if args.hex:
+        path = Path(args.hex).expanduser().resolve()
         try:
-            data = verify_hex(artifact['path'])
-        except (OSError, FlashError) as error:
+            data = verify_hex(path)
+            artifact = {'path': path, 'sha256': sha256(path), 'bytes': path.stat().st_size}
+        except (OSError, ValueError, FlashError) as error:
             say(f'flash: {error}')
             return 2
+        say('Build:   prebuilt HEX given with --hex (not checked against docs/firmware-logger-build.json)')
         say(f"HEX:     {artifact['path']}")
         say(f"Size:    {artifact['bytes']} bytes on disk, {data} bytes of program data")
-        say(f"SHA-256: {artifact['sha256']} (matches docs/firmware-logger-build.json)")
+        if args.hex_sha256:
+            if artifact['sha256'] != args.hex_sha256.strip().lower():
+                say(f"SHA-256: {artifact['sha256']}")
+                say(f'REFUSED: the file does not have the SHA-256 given with --hex-sha256 ({args.hex_sha256}). '
+                    'Nothing was copied or uploaded.')
+                return EXIT_REFUSED
+            say(f"SHA-256: {artifact['sha256']} (matches --hex-sha256)")
+        else:
+            say(f"SHA-256: {artifact['sha256']} (compare it with the SHA-256 printed where this HEX was built)")
     else:
-        say(f'HEX:     will be rebuilt first ({reason}) with tools/compile_teensy_logger.py --variant {args.variant}')
+        artifact, reason = (None, 'rebuild requested') if args.rebuild else find_artifact(args.variant, receipt_path,
+                                                                                         root, firmware_dir)
+        say(f'Variant: {args.variant} ({VARIANT_PURPOSE[args.variant]}); '
+            f'defines {VARIANT_DEFINES[args.variant] or "none"}')
+        if artifact:
+            try:
+                data = verify_hex(artifact['path'])
+            except (OSError, FlashError) as error:
+                say(f'flash: {error}')
+                return 2
+            say(f"HEX:     {artifact['path']}")
+            say(f"Size:    {artifact['bytes']} bytes on disk, {data} bytes of program data")
+            say(f"SHA-256: {artifact['sha256']} (matches docs/firmware-logger-build.json)")
+        else:
+            say(f'HEX:     will be rebuilt first ({reason}) with tools/compile_teensy_logger.py --variant {args.variant}')
     staging_hint = Path('<staging folder>')
     say('Upload:  ' + ' '.join(upload_command(core, staging_hint, args.port)))
     say(f"         (Teensy core {core['core_version']} upload recipe; teensy_post_compile starts the Teensy Loader, "
         'which reboots the board into its bootloader and programs it)')
+    if sys.platform == 'darwin' and not args.port:
+        say(f'         (no --port given: the loader finds the Teensy itself; a running logger shows as {example})')
 
     if not args.i_have_the_board:
         say('')
@@ -263,11 +320,11 @@ def main(argv=None, runner=subprocess.run, input_fn=input, builder=build_variant
         say(f"SHA-256: {artifact['sha256']}")
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     out_dir = Path(args.out) if args.out else Path.home() / 'OrbitalDAQ-bringup'
-    staging = out_dir / f'flash-{args.variant}-{stamp}'
+    staging = out_dir / f'flash-{label}-{stamp}'
     k = 1
     while staging.exists():
         k += 1
-        staging = out_dir / f'flash-{args.variant}-{stamp}-{k}'
+        staging = out_dir / f'flash-{label}-{stamp}-{k}'
     staging.mkdir(parents=True, exist_ok=False)
     staged = staging / f'{PROJECT_NAME}.hex'
     shutil.copyfile(artifact['path'], staged)
@@ -283,7 +340,8 @@ def main(argv=None, runner=subprocess.run, input_fn=input, builder=build_variant
         rc, out = -1, str(error)
     say(out.strip()[-3000:] or '(no output)')
     record = {'tool': 'tools/flash_teensy_logger.py', 'utc': stamp, 'variant': args.variant,
-              'defines': VARIANT_DEFINES[args.variant], 'hex': str(artifact['path']), 'sha256': artifact['sha256'],
+              'defines': VARIANT_DEFINES[args.variant] if args.variant else None, 'prebuilt_hex': bool(args.hex),
+              'platform': sys.platform, 'hex': str(artifact['path']), 'sha256': artifact['sha256'],
               'staged_hex': str(staged), 'command': cmd, 'returncode': rc, 'output_tail': out[-4000:],
               'core_version': core['core_version'],
               'uploader_sha256': sha256(cmd[0]) if Path(cmd[0]).is_file() else None,
@@ -291,7 +349,7 @@ def main(argv=None, runner=subprocess.run, input_fn=input, builder=build_variant
     (staging / 'flash_record.json').write_text(json.dumps(record, indent=2), encoding='utf-8')
     if rc == 0:
         say('FLASH: PASS (uploader exit 0). The Teensy reboots into the logger.')
-        say('NEXT STEP: wait 5 s, then run: .venv\\Scripts\\python.exe -m tools.bringup ports')
+        say(f'NEXT STEP: wait 5 s, then run: {python} -m tools.bringup ports')
         return 0
     say(f'FLASH: FAIL (uploader exit {rc}).')
     say('NEXT STEP: press the white button on the Teensy once and run the same command again. If the Teensy Loader '

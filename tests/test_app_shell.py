@@ -1071,6 +1071,54 @@ class ConnectTabTextTests(unittest.TestCase):
                                                    '/dev/cu.debug-console', '/dev/cu.usbmodem216050901', '',
                                                    '/dev/cu.debug-console'])
 
+    def test_card_lists_sessions_by_itself_once_per_connection(self):
+        """Bench finding (2026-12-02): the Download buttons appeared only after List sessions, and nobody found
+        them. Each new connection (a new boot id) now lists the sessions once by itself, and the section says
+        what to click while there is no list."""
+        html = (ROOT / 'web' / 'connections.html').read_text(encoding='utf-8')
+        self.assertIn('<p id="cardHint" class="card-hint" role="status" hidden></p>', html)
+        js = (ROOT / 'web' / 'connections.js').read_text(encoding='utf-8')
+        self.assertIn('if(m.autoList)listSessions(true);', js)
+        self.assertIn("q('cardList').onclick=action(async()=>{q('cardList').disabled=true;await listSessions(false);});", js)
+        self.assertIn("q('cardHint').textContent=m.hint;", js)
+        node = shutil.which('node')
+        if not node:      # the source checks above still ran; the behaviour check needs Node.js
+            return
+        source = js[js.index(' const megabytes='):js.index(' window.connectionCardModel')]
+        commands = {'protocol': 'orbital-cmd/1', 'ops': ['sessions', 'files', 'read', 'crc', 'put_config', 'cancel'],
+                    'enabled': True}
+        base = {'available': True, 'reason': '', 'commands': commands, 'busy': None, 'sessions_dir': 'S',
+                'sessions': None, 'job': None, 'config': None}
+        listing = {'sessions': [{'name': 'S00027_aaaaaaaa', 'files': 3, 'bytes': 1000000, 'current': True},
+                                {'name': 'S00026_c04b7db7', 'files': 9, 'bytes': 9000000, 'current': False}]}
+        cases = [
+            (dict(base), {'boot': 'b1', 'listedBoot': None}),                       # new connection: list by itself
+            (dict(base), {'boot': 'b1', 'listedBoot': 'b1'}),                       # already asked for this boot
+            (dict(base, busy='listing sessions'), {'boot': 'b1', 'listedBoot': 'b1'}),
+            (dict(base, sessions=listing), {'boot': 'b1', 'listedBoot': 'b1'}),
+            (dict(base, sessions=listing), {'boot': 'b2', 'listedBoot': 'b1'}),     # replugged: new boot, list again
+            (dict(base), {'boot': 'b1', 'listedBoot': 'b1', 'autoError': 'timeout'}),
+            (dict(base, available=False, reason='Connect the Teensy above first.'), {'boot': None, 'listedBoot': None}),
+            (dict(base, job={'status': 'running', 'session': 'S00026_c04b7db7', 'progress': {}}),
+             {'boot': 'b2', 'listedBoot': 'b1'}),                                   # never during a download
+        ]
+        script = source + '\nprocess.stdout.write(JSON.stringify([' + ','.join(
+            f'cardModel({json.dumps(c)},{json.dumps(ctx)})' for c, ctx in cases) + ']));'
+        done = subprocess.run([node, '-e', script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        got = json.loads(done.stdout)
+        self.assertEqual([m['autoList'] for m in got], [True, False, False, False, True, False, False, False])
+        self.assertEqual(got[0]['hint'], 'Listing the sessions on the card...')
+        self.assertEqual(got[1]['hint'], 'Click List sessions to see the sessions on the card and their Download buttons.')
+        self.assertEqual(got[1]['emptyText'], 'No list yet. Click List sessions to see the sessions on the card and '
+                                              'their Download buttons.')
+        self.assertEqual(got[2]['emptyText'], 'Listing the sessions on the card...')
+        self.assertIn('Press Download on a row marked closed', got[3]['hint'])
+        self.assertEqual([(r['name'], r['state'], r['canDownload']) for r in got[3]['rows']],
+                         [('S00027_aaaaaaaa', 'being written now', False), ('S00026_c04b7db7', 'closed', True)])
+        self.assertIn('could not be listed by themselves (timeout)', got[5]['hint'])
+        self.assertEqual((got[6]['hint'], got[6]['emptyText'], got[6]['canList']), ('', 'No list yet.', False))
+
     def test_rejected_frames_label_says_what_it_counts(self):
         js = (ROOT / 'web' / 'connections.js').read_text(encoding='utf-8')
         self.assertNotIn('Rejected frames', js)

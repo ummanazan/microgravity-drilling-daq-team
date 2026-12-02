@@ -3,6 +3,7 @@ import argparse
 import json
 import math
 import mimetypes
+import os
 import re
 import threading
 import time
@@ -18,15 +19,18 @@ from tools.app.paths import default_data_dir, machine_settings_file
 from media_store import attach_video, media_path, set_offset
 from tools.bringup import webapi as bringup_api
 from tools.daqlink import webapi as card_api
+from tools.daqlink import motor_api
 
 # Static files served from web/. "/" is the app shell; the three pages below it can also be opened on
 # their own (old URLs, tests, terminal fallback) and are shown inside the shell's tabs.
-PAGES = {'/': 'shell.html', '/mission': 'index.html', '/connections': 'connections.html', '/bringup': 'bringup.html'}
+PAGES = {'/': 'shell.html', '/mission': 'index.html', '/connections': 'connections.html', '/bringup': 'bringup.html',
+         '/drill': 'drill.html'}
 # Only these pages may be shown inside a frame, and only by a page from this same server.
-EMBEDDABLE_PAGES = {'/mission', '/connections', '/bringup'}
+EMBEDDABLE_PAGES = {'/mission', '/connections', '/bringup', '/drill'}
 STATIC_FILES = ['app.js', 'style.css', 'workspace.js', 'workspace.css', 'mission.js', 'mission.css',
                 'connections.js', 'connections.css', 'bringup.js', 'bringup.css',
-                'theme.css', 'embed.js', 'background.js', 'shell.js', 'shell.css', 'heartbeat-worker.js']
+                'theme.css', 'embed.js', 'background.js', 'shell.js', 'shell.css', 'heartbeat-worker.js',
+                'drill.js', 'drill.css', 'motor-heartbeat-worker.js']
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; "
        "media-src 'self' blob:; frame-ancestors ")
 # A window the desktop app opens carries a per-launch id (tools/app/orbital_daq_app.py new_window_id) that
@@ -353,6 +357,34 @@ class Handler(BaseHTTPRequestHandler):
         except OSError as error:
             return self.reply(500, {'error': 'Local file error: ' + str(error)})
 
+    def motor(self, method, path, payload=None):
+        """Drill tab and STOP bar (motor builds only; tools/daqlink/motor_api.py). Only the motor ops of
+        tools/daqlink/motor_proto.py, through the Connect tab's open USB connection; the Teensy checks every
+        value against its compiled-in ceilings and refuses, never clamps."""
+        service = self.server.motor
+        try:
+            if method == 'GET' and path == '/api/motor/state':
+                return self.reply(200, service.state())
+            if method == 'POST':
+                if path == '/api/motor/heartbeat':
+                    return self.reply(200, service.page_beat())
+                if path == '/api/motor/stop':
+                    return self.reply(200, service.stop())
+                if path == '/api/motor/command':
+                    return self.reply(200, service.command(str(payload.get('action', '')), payload.get('params') or {}))
+                if path == '/api/motor/params':
+                    values = payload.get('values')
+                    if not isinstance(values, dict):
+                        raise motor_api.MotorError('values must be an object of parameter names and whole numbers')
+                    return self.reply(200, {'replies': service.set_params(values)})
+            return self.reply(404, {'error': 'No such motor operation'})
+        except (motor_api.MotorError, ValueError, TypeError) as error:
+            return self.reply(400, {'error': str(error)})
+        except motor_api.CommandTimeout as error:
+            return self.reply(504, {'error': 'The Teensy did not answer: ' + str(error)})
+        except OSError as error:
+            return self.reply(500, {'error': 'USB write error: ' + str(error)})
+
     def save_sd_config(self, payload):
         """Connect tab > Save SD config file. Steps:
           1. make the text for the chosen project (refused with the reason if the project has no
@@ -411,6 +443,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.bringup('GET', path, parse_qs(parsed.query))
             if path.startswith('/api/card/'):
                 return self.card('GET', path)
+            if path.startswith('/api/motor/'):
+                return self.motor('GET', path)
             if path == '/api/connections/state':
                 return self.reply(200,self.server.controllers.get('serial').snapshot())
             if path == '/api/connections/orientation':
@@ -538,6 +572,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.bringup('POST', path, payload=payload)
             if path.startswith('/api/card/'):
                 return self.card('POST', path, payload=payload)
+            if path.startswith('/api/motor/'):
+                return self.motor('POST', path, payload=payload)
             if path == '/api/connections':
                 try:
                     result=self.server.controllers.get('serial').command(payload.get('action'),payload)
@@ -676,6 +712,8 @@ class DAQServer(ThreadingHTTPServer):
         self.stopping.set()
         if self.watchdog:
             self.watchdog.stop()
+        if getattr(self, 'motor', None) is not None:
+            self.motor.close()
         if hasattr(self,'controllers'):
             self.controllers.close()
         super().server_close()
@@ -709,16 +747,43 @@ class DAQServer(ThreadingHTTPServer):
         self.shutdown()
 
 
+SIM_MOTOR_PORT = 'SIM-MOTOR'
+
+
+def sim_motor_serial_factory():
+    """A serial factory whose port list has one extra port, SIM-MOTOR: a SYNTHETIC logger with the motor package
+    (tools/daqlink/fake_device.FakeLogger with motor_sim.MotorSim). Real ports are listed and opened as usual.
+    Each connect to SIM-MOTOR starts a fresh simulated rig. Used when ORBITAL_SIM_MOTOR=1 or --sim-motor."""
+    from serial_acquisition import SerialAcquisition, discover_ports, open_read_only_port
+    from tools.daqlink.fake_device import FakeLogger
+    from tools.daqlink.motor_sim import MotorSim
+
+    def ports():
+        return discover_ports()['ports'] + [{'device': SIM_MOTOR_PORT, 'description': 'SYNTHETIC Teensy with the motor package '
+                                    '(simulated rig, no hardware)', 'vid': None, 'pid': None}]
+
+    def transport(port, settings):
+        if port == SIM_MOTOR_PORT:
+            return FakeLogger(None, motor=MotorSim()).factory(port, settings)
+        return open_read_only_port(port, settings)
+
+    return lambda store, settings: SerialAcquisition(store, settings, port_provider=ports, transport_factory=transport)
+
+
 def build_server(data_dir, port=8765, seed=True,settings=None,serial_factory=None,bringup_live_dir=None,
                  bringup_lister=None,bringup_session_timeout=bringup_api.SESSION_TIMEOUT_S,
                  app_mode=False, app_timeout_s=15.0, app_first_beat_grace_s=60.0, app_tick_s=1.0,
-                 settings_file=None, data_dir_source=None, fallback_data_dir=None):
+                 settings_file=None, data_dir_source=None, fallback_data_dir=None, sim_motor=None):
     """Create the local server (not started yet). Besides the obvious arguments:
     settings_file      this computer's settings file that Change data folder writes (None: the real one)
     data_dir_source    where data_dir came from ('environment', 'saved', 'default' or 'command line');
                        None takes it from `settings`, or 'command line' if data_dir is not the settings folder
     fallback_data_dir  folder to use for this session if data_dir cannot be opened (see open_run_store)"""
     settings = settings or Settings()
+    if sim_motor is None:
+        sim_motor = os.environ.get('ORBITAL_SIM_MOTOR') == '1'
+    if sim_motor and serial_factory is None:
+        serial_factory = sim_motor_serial_factory()
     store, notice = open_run_store(data_dir, fallback_data_dir)
     if seed:
         seed_example_run(store)
@@ -742,6 +807,7 @@ def build_server(data_dir, port=8765, seed=True,settings=None,serial_factory=Non
                                                 data_dir=lambda: server.store.root)
     server.card = card_api.CardService(acquisition=lambda: server.controllers.get('serial'),
                                        data_dir=lambda: server.store.root, project_text=project_sd_config)
+    server.motor = motor_api.MotorService(acquisition=lambda: server.controllers.get('serial'))
     if app_mode:
         server.start_watchdog(timeout_s=app_timeout_s, first_beat_grace_s=app_first_beat_grace_s, tick_s=app_tick_s)
     return server
@@ -753,6 +819,8 @@ def main():
     parser.add_argument('--data-dir',type=Path,default=None)
     parser.add_argument('--open-browser',action='store_true',help='Open this local console in your desktop browser')
     parser.add_argument('--open-connections',action='store_true',help='Open the read-only serial connection page; does not open a port')
+    parser.add_argument('--sim-motor',action='store_true',
+                        help='Add the SIM-MOTOR port: a SYNTHETIC Teensy with the motor package (same as ORBITAL_SIM_MOTOR=1)')
     parser.add_argument('--app-mode',action='store_true',
                         help='Stop by itself about 15 s after the app window stops sending heartbeats (for an Edge '
                              'or browser window; the desktop app in tools/app/orbital_daq_app.py does the same)')
@@ -762,10 +830,11 @@ def main():
     source = 'command line' if args.data_dir else settings.data_dir_source
     fallback = default_data_dir() if source == 'saved' else None
     server = build_server(args.data_dir or settings.data_dir, args.port if args.port is not None else settings.port,settings=settings,
-                          app_mode=args.app_mode, data_dir_source=source, fallback_data_dir=fallback)
+                          app_mode=args.app_mode, data_dir_source=source, fallback_data_dir=fallback,
+                          sim_motor=True if args.sim_motor else None)
     print('Portable DAQ running at http://127.0.0.1:' + str(server.server_port), flush=True)
     print('Data folder: ' + str(server.store.root), flush=True)
-    print('Serial ports stay CLOSED until explicit safe-open confirmation. No motor or flash commands. Ctrl+C stops the server.', flush=True)
+    print('Serial ports stay CLOSED until explicit safe-open confirmation. No flash commands; motor commands only to a motor build (Drill tab). Ctrl+C stops the server.', flush=True)
     if args.open_browser or args.open_connections:
         path='/connections' if args.open_connections else '/'
         opener = threading.Timer(0.5, webbrowser.open, args=('http://127.0.0.1:' + str(server.server_port)+path,))

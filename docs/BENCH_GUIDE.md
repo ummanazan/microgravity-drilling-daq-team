@@ -2,19 +2,30 @@
 
 The practical manual for working on the DAQ bench kit: what is in the kit, how to plug it in, how to run and read a check, how to get a session off the card, and how to wire and calibrate a load cell. It links to the deeper documents instead of repeating them.
 
-Status (2026-11-27): the Teensy, the microSD logging, the USB link and one ISM330DHCX board have worked on the real board (that board passed stage B on Wire and, moved, stage D on Wire1). The second IMU board, both IMUs together, the load-cell ADCs, the load cells, the power sensor and every calibration on real data have not been run yet, so treat those sections as a procedure to try, not a record of results. The README has the full [status table](../README.md#status).
+Status (2026-12-02): the Teensy, the microSD logging, the USB link and one ISM330DHCX board have worked on the real board (that board passed stage B on Wire and, moved, stage D on Wire1), and both load-cell ADCs with both load cells passed stage C (session S00026, on a Mac). The second IMU board, both IMUs together, the power sensor, the motor package and every calibration on real data have not been run yet, so treat those sections as a procedure to try, not a record of results. The README has the full [status table](../README.md#status).
+
+For a numbered, step-by-step version to follow at the bench (Windows and Mac), use [LAB_WALKTHROUGH.md](LAB_WALKTHROUGH.md): Stage C as it passed, the dead-weight calibration, and the motor stages M0 to M4.
 
 ## Before you start
 
 - The computer is set up: `Setup.cmd` has run and the doctor ends with `DOCTOR: PASS` ([README quick start](../README.md#quick-start-windows)).
-- On a Mac: `Setup.command` instead ([README, On a Mac](../README.md#on-a-mac)). Every check, the live view, session downloads and calibration work the same there; write `.venv/bin/python` for `.venv\Scripts\python.exe`, forward slashes in paths, `~/OrbitalDAQ/...` for `C:\Users\<you>\OrbitalDAQ\...`, and the port as `/dev/cu.usbmodem...` (from `ports`) instead of `COM4`. Flashing a build is the one step that stays on the Windows PC for now.
+- On a Mac: `Setup.command` instead ([README, On a Mac](../README.md#on-a-mac)). Every check, the live view, session downloads and calibration work the same there; write `.venv/bin/python` for `.venv\Scripts\python.exe`, forward slashes in paths, `~/OrbitalDAQ/...` for `C:\Users\<you>\OrbitalDAQ\...`, and the port as `/dev/cu.usbmodem...` (from `ports`) instead of `COM4`. Flashing works there too (since 2026-12-01), with the same two safety questions; the firmware tools are set up once with `./Setup.command --firmware`. The Mac commands, in Terminal from the project folder:
+
+```sh
+./Setup.command --firmware                                              # once: arduino-cli and Teensy core in .tools/arduino
+.venv/bin/python tools/compile_teensy_logger.py --variant default --skip-wextra    # optional: the flash script rebuilds when needed
+.venv/bin/python tools/flash_teensy_logger.py --variant default                    # the plan only, flashes nothing
+.venv/bin/python tools/flash_teensy_logger.py --variant default --i-have-the-board # USB power only, no motor driver
+```
+
+  A HEX built on another computer is flashed with `--hex <file> --hex-sha256 <the SHA-256 printed where it was built>` in place of `--variant default`.
 - You have tried the app on SYNTHETIC data (Connect tab, Virtual rig) and run the rehearsal once:
 
 ```powershell
 .venv\Scripts\python.exe tools\rehearse.py
 ```
 
-It ends with `REHEARSAL: PASS (16/16 steps passed)`. To practise reading stage results on SYNTHETIC files, see "Practice on rehearsal data" in [HARDWARE_BRINGUP.md](HARDWARE_BRINGUP.md#before-the-first-bench-session).
+It ends with `REHEARSAL: PASS (17/17 steps passed)`. To practise reading stage results on SYNTHETIC files, see "Practice on rehearsal data" in [HARDWARE_BRINGUP.md](HARDWARE_BRINGUP.md#before-the-first-bench-session).
 
 - Sessions live in one folder: `C:\Users\<you>\OrbitalDAQ\sessions`, beside the app's `runs` folder. USB downloads go there, the Checks tab looks there by default, and card-reader copies should go there too. The first download creates it; the examples in this guide use it. If you only use a card reader, create it yourself:
 
@@ -162,7 +173,7 @@ A typical recording: plug in, wait the hands-off time the stage asks for, do the
 
 1. Connect tab: choose **USB device**, press **Refresh ports**, select the Teensy port (Refresh selects it by itself unless you picked another port in the list earlier).
 2. Tick the confirmation box and press **Connect and listen** (the box is explained below).
-3. In **Card on the Teensy**, press **List sessions**, then **Download** on the session's row.
+3. In **Card on the Teensy**, the sessions are listed by themselves once the logger is connected (press **List sessions** to refresh the list). Press **Download** on the session's row. The newest session is marked "being written now"; the one you recorded before the replug is the row just below it, marked "closed".
 
 Logging continues during the download. The copy goes to `C:\Users\<you>\OrbitalDAQ\sessions` (next to the app's runs folder), the folder the Checks tab reads by default.
 
@@ -199,14 +210,13 @@ The app's **Start host recording** saves the 50 Hz live view on the PC (`C:\User
 
 ## Wiring and calibrating a load cell
 
-This is bring-up stage C followed by a dead-weight calibration. Neither has been run on the real board yet. Stage C wiring detail: [WIRING_BENCH.md, stage C](WIRING_BENCH.md#stage-c-two-load-cell-adcs-adafruit-nau7802-product-4538-on-wire1-and-wire2). Calibration detail: [CALIBRATION.md, section 2](CALIBRATION.md#2-load-cells-dead-weight-calibration-toolsdaqcalloadcellpy).
+This is bring-up stage C followed by a dead-weight calibration. Stage C passed on the real board on 2026-12-02 (session S00026); the calibration has not been run on real cells yet. The numbered bench version of both, with the 2026-12-02 numbers as the reference, is [LAB_WALKTHROUGH.md, walkthroughs 1 and 2](LAB_WALKTHROUGH.md#walkthrough-1-stage-c-both-load-cells). Stage C wiring detail: [WIRING_BENCH.md, stage C](WIRING_BENCH.md#stage-c-two-load-cell-adcs-adafruit-nau7802-product-4538-on-wire1-and-wire2). Calibration detail: [CALIBRATION.md, section 2](CALIBRATION.md#2-load-cells-dead-weight-calibration-toolsdaqcalloadcellpy).
 
 ### Open before wiring
 
-> **Two facts about the load cells are not settled yet. Resolve both before you connect a cell.**
+> **The cell (from its label, 2026-12-01).** An S-type "A-ST01", 50 kg, 2.0 mV/V plus or minus 0.2%, input resistance 380 plus or minus 10 ohm, output resistance 350 plus or minus 5 ohm, excitation 5 to 18 V DC, safe overload 150% of full scale; wires: excitation + red, excitation - black, signal + green, signal - white (from its label, photographed 2026-12-01). Whether the second cell is the same model is not confirmed. Its 50 kg capacity is 490 N for `--capacity-n`; never load it past 150% of that.
 >
-> 1. **Which cell, and its capacity.** The parts list names Phidgets FRC4163_0 cells (50 kg), and a later order lists a 10 kg FRC4161_0. Read the label on the cell you have. Its rated capacity limits the loads you may apply and is the value for `--capacity-n`.
-> 2. **Bridge wire colours.** They have not been checked for these cells, and colours differ between manufacturers. Check the cell's datasheet before wiring. A swapped pair is the most likely cause of a FAIL later.
+> **Excitation.** The NAU7802 board excites the bridge at 3.0 V, below the cell's stated 5 V minimum. That only lowers the signal: 2.0 mV/V x 3.0 V = 6 mV at full scale, inside the NAU7802 input range at gain 128 (plus or minus 0.5 x 3.0 V / 128 = 11.7 mV, calculated from the datasheet formula). Before wiring, check the bridge with a meter, cell disconnected: E+ to E- (red to black) about 380 ohm, A+ to A- (green to white) about 350 ohm. A reading far from these values means a broken or swapped wire, which is the most likely cause of a FAIL later.
 
 ### Which firmware must be on the board
 
@@ -398,6 +408,16 @@ The most common failures, with the cause and next step the checks themselves pri
 | `stage-b`/`stage-d`: 1 g at rest or gyro at rest FAIL | the rig moved | keep the bench still for the first 10 s and record again |
 | Session origin FAIL | a rehearsal or laptop session was given, not a copy off the card | use the folder downloaded from the card |
 
+## Motor package (not yet run on hardware)
+
+Status 2026-12-02: the motor builds of the logger (`ORBITAL_MOTOR=1`: `motor`, `motor_nolimits`, `motor_estop`), the Drill tab and a simulated rig exist and pass their tests on the PC. Nothing has been flashed or wired, and the hardware E-stop is not built. Each hardware stage (M0 power and E-stop, M1 inputs only, M2 feed jog, M3 homing and limits, M4 drill) needs its own go-ahead. The flash tool does not list the motor builds on purpose; they are compiled and flashed with `--hex`. The step-by-step procedure for all of it, simulation first, is [LAB_WALKTHROUGH.md, walkthrough 3](LAB_WALKTHROUGH.md#walkthrough-3-motors-simulation-then-stages-m0-to-m4).
+
+- Try it on the PC: start the app with `ORBITAL_SIM_MOTOR=1` (or `.venv\Scripts\python.exe portable_server.py --sim-motor`), Connect tab, USB device, port `SIM-MOTOR`, tick the confirmation, Connect. The Drill tab and the red STOP bar appear. Everything there is SYNTHETIC.
+- STOP: the red bar under the top bar, on every tab, or Space or Esc (in a number field only Esc). No confirmation. It latches STOPPED with the drill off and the feed driver still enabled, so the vertical carriage holds. Reset after stop clears it.
+- Drill tab: Arm (allows motion; the CL57T's ENA is not wired, so the driver holds whenever it has power), Jog up or down (at most 10 mm and 2 mm/s per jog), Drill on or off (speed from the driver's knob), run parameters (sent one by one; the Teensy refuses anything above its ceilings and says which), Start run.
+- Closing every app window stops the run within about 4 s (the Teensy sees the PC as lost); there is no hardware E-stop yet, so keep a hand on the lab supply's output switch.
+- Wiring and every unverified value: [WIRING_BENCH.md, motor package](WIRING_BENCH.md#motor-package-wiring-provisional-motor-build-only). Protocol: [USB_PROTOCOL.md, motor package](USB_PROTOCOL.md#motor-package-motor-builds-only-firmware-050-motor-provisional-not-run-on-hardware).
+
 ## What can damage parts or data
 
 | Risk | What happens | Source |
@@ -406,6 +426,7 @@ The most common failures, with the cause and next step the checks themselves pri
 | A 5 V signal into pin 2 (Hall) or pin 22 (RPM) | same as above; only open-collector or 3.3 V outputs may connect | WIRING_BENCH.md, stage E |
 | Changing wires with USB plugged in | a wire brushing the wrong pin while powered can short a supply | team rule (unplug USB first); reason is general practice |
 | Flashing with a motor driver connected, or not on USB power | outside the approved flashing scope | team rule, 2026-11-15: USB power only, no motor driver |
+| A vertical feed carriage with the feed driver unpowered (24 V off, or Disarm once ENA is wired) | the ball screw is not self-locking: the carriage and drill may slide down onto the sample or a hand | team decision 2026-12-01: the feed driver keeps holding on every stop; stage M0 checks it |
 | Anything on the ACS37800 high-current terminals, or mains wiring | the board is for low-voltage (SELV, up to 60 V DC) use and the bench kit leaves those terminals empty | WIRING_BENCH.md, stage E; SparkFun product page |
 | Taking the microSD card out while the Teensy is powered | can lose or corrupt blocks in the log | the stage A log-integrity check names it as a cause |
 | Loading a cell beyond its rated capacity | permanent damage to the cell | general practice; check the cell's label and datasheet |

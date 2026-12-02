@@ -110,7 +110,32 @@ struct SelfTestResult {
   uint16_t failed;
   const char *firstFailed;
 };
-// Runs every vector of cmd_vectors.h through parse() (and the base64 and CRC helpers).
+// Runs every vector of cmd_vectors.h through parse() (and the base64 and CRC helpers); in the ORBITAL_MOTOR=1
+// build also every vector of motor_cmd_vectors.h through parseMotor().
 SelfTestResult selfTest();
+
+#if defined(ORBITAL_MOTOR) && ORBITAL_MOTOR
+// Motor package commands (ORBITAL_MOTOR=1 build only; docs/USB_PROTOCOL.md "Motor package"). Same framing and
+// JSON subset as the card commands; cmd_link.cpp tries parseMotor() only for a line that parse() answered
+// unknown_op, so every card request is checked exactly as before. The motor build answers these ops; the
+// default build has no code for them and answers unknown_op. Python twin: tools/daqlink/motor_proto.py.
+enum MotorOp : uint8_t { kMOpStatus = 0, kMOpHb, kMOpArm, kMOpDisarm, kMOpStop, kMOpReset, kMOpJog, kMOpDrill,
+                         kMOpSet, kMOpStart, kMOpCount };
+struct MotorRequest {
+  uint32_t id;
+  uint8_t op;                // MotorOp, kMOpCount while unknown
+  char badArg[kMaxKey + 1];
+  char name[kMaxKey + 1];    // motor_set: the parameter name ([a-z_], checked against the table by the caller)
+  uint8_t dir;               // motor_jog: 1 = down, 0 = up; motor_drill: 1 = rev, 0 = fwd
+  uint32_t value;            // motor_set
+  uint32_t um;               // motor_jog: distance
+  uint32_t ums;              // motor_jog: speed
+  uint32_t on;               // motor_drill: 0 or 1
+};
+extern const char *const kMotorOpNames[kMOpCount];
+// Returns kErrNone or the first error in the same order as parse(): length, CRC, JSON shape, type/id/op, op
+// name (kErrUnknownOp when it is not a motor op either), arguments (kErrBadArg naming the argument).
+uint8_t parseMotor(const char *line, uint32_t len, MotorRequest &out);
+#endif
 
 }  // namespace cmdp

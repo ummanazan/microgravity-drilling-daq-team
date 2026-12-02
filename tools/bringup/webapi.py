@@ -53,9 +53,12 @@ FLASH_DISPLAY = '.venv\\Scripts\\python.exe tools\\flash_teensy_logger.py'
 FLASH_NOTE = ('Run it in PowerShell from the repo folder. The flash script asks two safety questions in the '
               'terminal: answer yes (the Teensy is on USB power only) and no (no motor driver is connected). '
               'Without --i-have-the-board it only prints the plan. This page never flashes the board.')
-if sys.platform != 'win32':      # the pinned Teensy toolchain is the Windows build (tools/setup_firmware_tools.py)
-    FLASH_NOTE += (' Compiling and flashing run on a Windows PC for now: flash there, then come back to this '
-                   'computer for the checks.')
+if sys.platform == 'darwin':     # same script on a Mac: Terminal, the .venv/bin/python spelling of the path
+    FLASH_DISPLAY = FLASH_DISPLAY.replace('\\', '/').replace('Scripts/python.exe', 'bin/python')
+    FLASH_NOTE = FLASH_NOTE.replace('in PowerShell', 'in Terminal')
+elif sys.platform != 'win32':   # tools/setup_firmware_tools.py pins the toolchain for Windows and macOS only
+    FLASH_NOTE += (' Compiling and flashing are set up on Windows and macOS only: flash there, then come back to '
+                   'this computer for the checks.')
 
 VARIANTS = {
     'synth': 'SYNTH build: generated data, no sensors needed (Stage A)',

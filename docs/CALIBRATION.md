@@ -13,6 +13,8 @@ Time basis: all windows are session seconds, the time since the first readable s
 
 ## 2. Load cells: dead-weight calibration (`tools/daqcal/loadcell.py`)
 
+The delivered cell is an S-type "A-ST01", 50 kg, 2.0 mV/V plus or minus 0.2%, input resistance 380 plus or minus 10 ohm, output resistance 350 plus or minus 5 ohm, excitation 5 to 18 V DC, safe overload 150% of full scale; wires: excitation + red, excitation - black, signal + green, signal - white (from its label, photographed 2026-12-01). Whether the second cell is the same model is not confirmed. The NAU7802 board excites the bridge at 3.0 V, below the cell's stated 5 V minimum. That only lowers the signal: 2.0 mV/V x 3.0 V = 6 mV at full scale, inside the NAU7802 input range at gain 128 (plus or minus 0.5 x 3.0 V / 128 = 11.7 mV, calculated from the datasheet formula). Before wiring, check the bridge with a meter, cell disconnected: E+ to E- (red to black) about 380 ohm, A+ to A- (green to white) about 350 ohm. The calibration below does not depend on the excitation: it fits counts to newtons as wired.
+
 ### Procedure
 
 1. Mount the cell as in use, but with nothing on its live side, so the zero is the unloaded cell (`axial_calibration_zero: "unloaded"` in the geometry file; the inertial correction needs this).

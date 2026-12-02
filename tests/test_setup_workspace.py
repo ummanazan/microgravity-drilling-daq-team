@@ -4,9 +4,11 @@ arduino-cli and Teensy core) and tools/lock_requirements.py (the hashed lock). E
 import hashlib
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -228,21 +230,40 @@ class PlatformChoiceTests(unittest.TestCase):
             self.assertIn('requirements-lock-macos.txt', log[-1])
             self.assertIn('pyobjc-framework-WebKit', probe['packages'])
 
-    def test_mac_skips_the_windows_firmware_toolchain_with_one_info_line(self):
+    def test_linux_skips_the_firmware_toolchain_with_one_info_line(self):
         log = []
         for flag in (None, True):
             log.clear()
             self.assertFalse(setup.want_firmware(SimpleNamespace(firmware=flag, yes=True), None, ask=None,
-                                                 say=log.append, platform='darwin'))
+                                                 say=log.append, platform='linux'))
             self.assertEqual(len(log), 1)
-            self.assertTrue(log[0].startswith('Firmware tools: INFO: not set up on macOS'), log)
-            self.assertIn('Windows', log[0])
+            self.assertTrue(log[0].startswith('Firmware tools: INFO: not set up on linux'), log)
+            self.assertIn('Windows and macOS', log[0])
         self.assertTrue(setup.firmware_supported('win32'))
-        self.assertFalse(setup.firmware_supported('darwin'))
+        self.assertTrue(setup.firmware_supported('darwin'))
+        self.assertFalse(setup.firmware_supported('linux'))
+
+    def test_mac_offers_the_firmware_tools_like_windows_and_has_no_folder_limit(self):
+        tty = SimpleNamespace(isatty=lambda: True)
+        log, asked = [], []
+        with mock.patch.object(firmware, 'status', return_value={'ready': False}), \
+                mock.patch.object(firmware, 'root_path_ok', return_value=False):      # a long folder is fine on a Mac
+            mac = {'say': log.append, 'platform': 'darwin'}
+            self.assertTrue(setup.want_firmware(SimpleNamespace(firmware=None, yes=True), tty, ask=None, **mac))
+            self.assertFalse(setup.want_firmware(SimpleNamespace(firmware=False, yes=False), tty, ask=None, **mac))
+            self.assertTrue(setup.want_firmware(SimpleNamespace(firmware=None, yes=False), tty,
+                                                ask=lambda q: asked.append(q) or '', **mac))
+        self.assertEqual(asked, ['Set them up now? [Y/n] '])
+        text = '\n'.join(log)
+        self.assertIn('Setup.command --firmware', text)
+        self.assertIn('.tools/arduino', text)
+        self.assertNotIn('Setup.cmd', text)
+        self.assertNotIn('shorter folder', text)
 
     def test_setup_command_finds_python_313_and_forwards_arguments(self):
         text = (ROOT / 'Setup.command').read_text(encoding='utf-8')
         self.assertTrue(text.startswith('#!/bin/sh\n'))
+        self.assertIn('--firmware / --no-firmware', text)        # the same options as Setup.cmd
         self.assertIn(setup.MAC_FRAMEWORK_PYTHON, text)
         self.assertIn('python3.13', text)
         self.assertIn('"$PY" tools/setup_workspace.py "$@"', text)
@@ -396,7 +417,40 @@ class FirmwareChoiceAndMainTests(unittest.TestCase):
                               firmware_setup=mock.Mock(side_effect=firmware.SetupError('cache missing')))
         self.assertEqual(code, 1)
         doctor.assert_called_once()
-        self.assertTrue(any('STOPPED: cache missing' in line for line in log))
+        self.assertIn('Firmware tools: FAIL: cache missing', log)
+        fix = log[log.index('Firmware tools: FAIL: cache missing') + 1]
+        self.assertTrue(fix.startswith('      fix: read the FAIL line'), fix)
+        self.assertIn(f'{setup.SETUP} --firmware again', fix)
+
+    def test_firmware_failure_makes_the_summary_say_fail_not_nothing_changed(self):
+        """On the Mac (2026-12-02) a firmware download failure printed "STOPPED", then "nothing changed
+        (already set up)", then "read the FAIL lines" with no FAIL line anywhere."""
+        log = []
+        probe = {'version': [3, 13, 9], 'packages': dict(HERE_PINS)}
+        error = firmware.SetupError('downloading https://x failed: CERTIFICATE_VERIFY_FAILED',
+                                    fix='SSL_CERT_FILE=/etc/ssl/cert.pem ./Setup.command --firmware')
+        with mock.patch.object(setup, 'firmware_supported', return_value=True), \
+                mock.patch.object(setup, 'ensure_venv', return_value=(False, probe)), \
+                mock.patch.object(setup, 'ensure_packages', return_value=(False, probe)), \
+                mock.patch.object(setup, 'run_doctor', return_value=0):
+            code = setup.main(['--firmware'], say=log.append, firmware_setup=mock.Mock(side_effect=error))
+        self.assertEqual(code, 1)
+        self.assertIn('Firmware tools: FAIL: downloading https://x failed: CERTIFICATE_VERIFY_FAILED', log)
+        self.assertIn('      fix: SSL_CERT_FILE=/etc/ssl/cert.pem ./Setup.command --firmware', log)
+        summary = next(line for line in log if line.startswith('Setup:'))
+        self.assertTrue(summary.startswith('Setup: FAIL: firmware tools not set up (read the FAIL line and its '
+                                           'fix: above); nothing else changed'), summary)
+        self.assertFalse(any('already set up' in line for line in log), log)
+        self.assertFalse(any('STOPPED' in line for line in log), log)
+
+    def test_firmware_tools_script_prints_fail_and_fix(self):
+        err = []
+        with mock.patch.object(firmware, 'setup', side_effect=firmware.SetupError('boom', fix='do this')), \
+                mock.patch('sys.stderr', new=SimpleNamespace(write=err.append, flush=lambda: None)):
+            self.assertEqual(firmware.main([]), 1)
+        text = ''.join(err)
+        self.assertIn('Firmware tools: FAIL: boom', text)
+        self.assertIn('      fix: do this', text)
 
     def test_wrong_python_stops_with_the_download_link(self):
         log = []
@@ -413,6 +467,13 @@ class FirmwareChoiceAndMainTests(unittest.TestCase):
 
 
 class FirmwareToolTests(unittest.TestCase):
+    """The Windows toolchain logic, on any machine (the Windows host is patched in)."""
+
+    def setUp(self):
+        patcher = mock.patch.object(firmware, 'HOST', 'windows-x64')
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def cli_zip(self, folder, payload=b'cli-bytes'):
         tools = Path(folder) / 'arduino'
         tools.mkdir()
@@ -580,6 +641,317 @@ class FirmwareToolTests(unittest.TestCase):
         with mock.patch.object(firmware, 'status', return_value={'ready': True}):
             self.assertFalse(firmware.setup(run=None, fetch_to=None, say=log.append))
         self.assertIn('nothing to do', log[-1])
+
+
+class MacFirmwareToolTests(unittest.TestCase):
+    """The macOS toolchain (Apple silicon by default): pinned tar.gz, executable bit, quarantine, loader
+    architecture. Nothing is downloaded or run; every command is faked."""
+    HOST = 'macos-arm64'
+
+    def setUp(self):
+        patcher = mock.patch.object(firmware, 'HOST', self.HOST)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def cli_tgz(self, folder, payload=b'mac-cli-bytes'):
+        tools = Path(folder) / 'arduino'
+        tools.mkdir()
+        source = Path(folder) / 'arduino-cli'
+        source.write_bytes(payload)
+        (Path(folder) / 'LICENSE.txt').write_text('license')
+        archive = firmware.layout(tools)['archive']
+        with tarfile.open(archive, 'w:gz') as bundle:
+            bundle.add(Path(folder) / 'LICENSE.txt', arcname='LICENSE.txt')
+            bundle.add(source, arcname='arduino-cli')
+        pin = dict(firmware.MAC_CLI_BUILDS[self.HOST], archive_sha256=firmware.sha256(archive))
+        return tools, mock.patch.dict(firmware.MAC_CLI_BUILDS, {self.HOST: pin}), hashlib.sha256(payload).hexdigest()
+
+    def test_host_keys(self):
+        self.assertEqual(firmware.host_key('win32', 'AMD64'), 'windows-x64')
+        self.assertEqual(firmware.host_key('darwin', 'arm64'), 'macos-arm64')
+        self.assertEqual(firmware.host_key('darwin', 'x86_64'), 'macos-x64')
+        self.assertIsNone(firmware.host_key('linux', 'x86_64'))
+        with self.assertRaisesRegex(firmware.SetupError, 'Windows and macOS only'):
+            firmware.cli_build('linux-x64')
+
+    def test_pinned_macos_archives_are_the_official_release_files(self):
+        arm, intel = firmware.cli_build('macos-arm64'), firmware.cli_build('macos-x64')
+        self.assertEqual(arm['asset'], 'arduino-cli_1.5.1_macOS_ARM64.tar.gz')
+        self.assertEqual(intel['asset'], 'arduino-cli_1.5.1_macOS_64bit.tar.gz')
+        self.assertEqual(arm['archive_sha256'], 'cb952e8c1621c95ef5f1d17831c945e3d0ec5973f89c557a7ec8feb9c4f7d4c9')
+        self.assertEqual(intel['archive_sha256'], 'c982e940027996bea9901050e95fae99c59c1dcfee54beedecaf28141e7bf2e7')
+        for build in (arm, intel):
+            self.assertEqual(build['url'], 'https://github.com/arduino/arduino-cli/releases/download/v1.5.1/'
+                             + build['asset'])
+            self.assertEqual(build['exe'], 'arduino-cli')
+        self.assertEqual(arm['teensy_hosts'], ('arm64-apple-darwin', 'x86_64-apple-darwin'))
+        win = firmware.cli_build('windows-x64')                       # Windows unchanged
+        self.assertEqual((win['asset'], win['archive_sha256'], win['exe_sha256'], win['exe']),
+                         (firmware.CLI_ASSET, firmware.CLI_ARCHIVE_SHA256, firmware.CLI_EXE_SHA256, 'arduino-cli.exe'))
+
+    def test_cli_from_a_cached_tgz_is_executable_and_never_silently_replaced(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools, pinned, exe_sha = self.cli_tgz(folder)
+            fetch = mock.Mock(side_effect=AssertionError('no download expected'))
+            with pinned:
+                self.assertTrue(firmware.ensure_cli(tools, fetch, say=lambda *a: None))
+                exe = firmware.layout(tools)['exe']
+                self.assertEqual(exe.name, 'arduino-cli')
+                self.assertEqual(firmware.sha256(exe), exe_sha)
+                if os.name == 'posix':
+                    self.assertEqual(exe.stat().st_mode & 0o777, 0o755)
+                self.assertEqual(firmware.expected_exe_sha256(tools), exe_sha)
+                self.assertFalse(firmware.ensure_cli(tools, fetch, say=lambda *a: None))
+                exe.write_bytes(b'other')
+                with self.assertRaisesRegex(firmware.SetupError, 'no silent replacement'):
+                    firmware.ensure_cli(tools, fetch, say=lambda *a: None)
+            # without the pin matching, the executable's expected hash is unknown and the archive is refused
+            self.assertIsNone(firmware.expected_exe_sha256(tools))
+            with self.assertRaisesRegex(firmware.SetupError, 'refusing'):
+                firmware.ensure_cli(tools, fetch, say=lambda *a: None)
+
+    def test_download_url_and_size_hint(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools = Path(folder) / 'arduino'
+            got, log = [], []
+
+            def fetch(url, target):
+                got.append((url, target.name))
+                target.write_bytes(b'not the release')
+            with self.assertRaisesRegex(firmware.SetupError, 'does not match the pinned SHA-256'):
+                firmware.ensure_cli(tools, fetch, say=log.append)
+        self.assertEqual(got, [('https://github.com/arduino/arduino-cli/releases/download/v1.5.1/'
+                                'arduino-cli_1.5.1_macOS_ARM64.tar.gz', 'arduino-cli_1.5.1_macOS_ARM64.tar.gz')])
+        self.assertIn('about 17 MB', log[0])
+
+    @staticmethod
+    def cert_failure():
+        """What urllib raises when python.org's macOS Python has no certificates (seen 2026-12-02)."""
+        import ssl
+        import urllib.error
+        return urllib.error.URLError(ssl.SSLCertVerificationError(
+            1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate'))
+
+    def test_certificate_failure_on_a_mac_is_retried_once_with_the_macos_bundle(self):
+        import ssl
+        calls, log = [], []
+
+        def download(url, target, context=None):
+            calls.append(context)
+            if context is None:
+                raise self.cert_failure()
+            target.write_bytes(b'archive')
+        with tempfile.TemporaryDirectory() as folder:
+            bundle = Path(folder) / 'cert.pem'
+            bundle.write_text('certificates')
+            target = Path(folder) / 'a.tar.gz'
+            with mock.patch.object(ssl, 'create_default_context', return_value='CTX') as make:
+                firmware._fetch_to('https://x/a.tar.gz', target, download=download, platform='darwin',
+                                   cert_file=bundle, say=log.append)
+            make.assert_called_once_with(cafile=str(bundle))
+            self.assertEqual(target.read_bytes(), b'archive')
+        self.assertEqual(calls, [None, 'CTX'])
+        self.assertIn('retrying once with the macOS certificates', log[0])
+        self.assertIn('still checked against its pinned SHA-256', log[0])
+
+    def test_certificate_failure_that_persists_gives_the_exact_fix(self):
+        import ssl
+        download = mock.Mock(side_effect=self.cert_failure())
+        with tempfile.TemporaryDirectory() as folder:
+            bundle = Path(folder) / 'cert.pem'
+            bundle.write_text('certificates')
+            with mock.patch.object(ssl, 'create_default_context', return_value='CTX'), \
+                    self.assertRaises(firmware.SetupError) as caught:
+                firmware._fetch_to('https://x/a.tar.gz', Path(folder) / 'a', download=download, platform='darwin',
+                                   cert_file=bundle, say=lambda *a: None)
+            self.assertEqual(download.call_count, 2)
+            self.assertIn('not even with', str(caught.exception))
+            fix = caught.exception.fix
+            self.assertIn('already retried', fix)
+            self.assertIn('Install Certificates.command', fix)
+            self.assertIn('SSL_CERT_FILE=/etc/ssl/cert.pem ./Setup.command --firmware', fix)
+            # no bundle on this Mac: no retry, the same fix without "already retried"
+            download.reset_mock()
+            with self.assertRaises(firmware.SetupError) as caught:
+                firmware._fetch_to('https://x/a', Path(folder) / 'a', download=download, platform='darwin',
+                                   cert_file=Path(folder) / 'missing.pem', say=lambda *a: None)
+            self.assertEqual(download.call_count, 1)
+            self.assertIn('CERTIFICATE_VERIFY_FAILED', str(caught.exception))
+            self.assertIn('SSL_CERT_FILE=/etc/ssl/cert.pem', caught.exception.fix)
+            self.assertNotIn('already retried', caught.exception.fix)
+
+    def test_other_download_errors_and_windows_are_not_retried(self):
+        import urllib.error
+        with tempfile.TemporaryDirectory() as folder:
+            bundle = Path(folder) / 'cert.pem'
+            bundle.write_text('certificates')
+            offline = mock.Mock(side_effect=urllib.error.URLError(OSError('no route to host')))
+            with self.assertRaises(urllib.error.URLError):
+                firmware._fetch_to('https://x/a', Path(folder) / 'a', download=offline, platform='darwin',
+                                   cert_file=bundle, say=lambda *a: None)
+            self.assertEqual(offline.call_count, 1)
+            windows = mock.Mock(side_effect=self.cert_failure())
+            with self.assertRaises(firmware.SetupError) as caught:
+                firmware._fetch_to('https://x/a', Path(folder) / 'a', download=windows, platform='win32',
+                                   cert_file=bundle, say=lambda *a: None)
+            self.assertEqual(windows.call_count, 1)
+            self.assertIn('Setup.cmd --firmware', caught.exception.fix)
+
+    def test_a_retried_download_still_has_to_match_the_pinned_hash(self):
+        """The certificate store only decides whether the download starts; ensure_cli accepts the archive only
+        when its SHA-256 matches the pin, whichever way it was fetched."""
+        import functools
+        import ssl
+
+        def download(url, target, context=None):
+            if context is None:
+                raise self.cert_failure()
+            target.write_bytes(b'not the release')
+        with tempfile.TemporaryDirectory() as folder:
+            bundle = Path(folder) / 'cert.pem'
+            bundle.write_text('certificates')
+            tools = Path(folder) / 'arduino'
+            fetch = functools.partial(firmware._fetch_to, download=download, platform='darwin', cert_file=bundle,
+                                      say=lambda *a: None)
+            with mock.patch.object(ssl, 'create_default_context', return_value='CTX'), \
+                    self.assertRaisesRegex(firmware.SetupError, 'does not match the pinned SHA-256'):
+                firmware.ensure_cli(tools, fetch, say=lambda *a: None)
+            self.assertFalse(firmware.layout(tools)['exe'].exists())
+
+    def test_receipt_records_the_mac_host_and_status_is_ready(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools, pinned, exe_sha = self.cli_tgz(folder)
+            with pinned:
+                firmware.ensure_cli(tools, None, say=lambda *a: None)
+                firmware.ensure_config(tools, say=lambda *a: None)
+                platform = firmware.layout(tools)['platform']
+                platform.mkdir(parents=True)
+                (platform / 'platform.txt').write_text('x')
+                self.assertFalse(firmware.status(tools)['ready'])
+                firmware.ensure_receipt(tools, say=lambda *a: None)
+                self.assertTrue(firmware.status(tools)['ready'])
+                receipt = json.loads(firmware.layout(tools)['receipt'].read_text())
+        self.assertEqual(receipt['host'], 'macos-arm64')
+        self.assertEqual(receipt['cli_asset'], 'arduino-cli_1.5.1_macOS_ARM64.tar.gz')
+        self.assertEqual(receipt['cli_executable_sha256'], exe_sha)
+        self.assertEqual(receipt['teensy_core_version'], '1.62.0')
+        self.assertTrue(receipt['source_cli_checksums'].endswith('/v1.5.1/1.5.1-checksums.txt'))
+
+    def test_platform_archives_pick_native_mac_builds_and_fall_back_to_intel(self):
+        index = {'packages': [{'name': 'teensy', 'platforms': [
+            {'architecture': 'avr', 'version': '1.62.0', 'archiveFileName': 'teensy-package-1.62.0.tar.zst',
+             'size': '1', 'checksum': 'SHA-256:00',
+             'toolsDependencies': [{'packager': 'teensy', 'name': 'teensy-tools', 'version': '1.62.0'},
+                                   {'packager': 'teensy', 'name': 'teensy-compile', 'version': '15.2.1'}],
+             'discoveryDependencies': [{'packager': 'teensy', 'name': 'teensy-discovery'}]}],
+            'tools': [
+                {'name': 'teensy-tools', 'version': '1.62.0', 'systems': [
+                    {'host': 'x86_64-apple-darwin', 'archiveFileName': 'teensy-tools-1.62.0-macos.tar.zst',
+                     'size': '1', 'checksum': 'SHA-256:00'},
+                    {'host': 'i686-mingw32', 'archiveFileName': 'teensy-tools-1.62.0-windows.tar.zst', 'size': '1',
+                     'checksum': 'SHA-256:00'}]},
+                {'name': 'teensy-compile', 'version': '15.2.1', 'systems': [
+                    {'host': 'arm64-apple-darwin', 'archiveFileName': 'teensy-compile-15.2.1-macos_arm64.tar.zst',
+                     'size': '1', 'checksum': 'SHA-256:00'},
+                    {'host': 'x86_64-apple-darwin', 'archiveFileName': 'teensy-compile-15.2.1-macos_x86_64.tar.zst',
+                     'size': '1', 'checksum': 'SHA-256:00'}]}]}]}
+        arm = firmware.platform_archives(index, host=firmware.cli_build('macos-arm64')['teensy_hosts'])
+        self.assertEqual([a[0] for a in arm], ['teensy-package-1.62.0.tar.zst', 'teensy-tools-1.62.0-macos.tar.zst',
+                                               'teensy-compile-15.2.1-macos_arm64.tar.zst'])
+        intel = firmware.platform_archives(index, host=firmware.cli_build('macos-x64')['teensy_hosts'])
+        self.assertEqual(intel[-1][0], 'teensy-compile-15.2.1-macos_x86_64.tar.zst')
+        with self.assertRaisesRegex(firmware.SetupError, 'no build for x86_64-mingw32 or i686-mingw32'):
+            firmware.platform_archives(index)          # this fake teensy-compile has no Windows build
+
+    def test_quarantine_stops_with_the_command_and_removes_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools = Path(folder) / 'arduino'
+            exe = firmware.layout(tools)['exe']
+            exe.parent.mkdir(parents=True)
+            exe.write_bytes(b'x')
+            calls = []
+
+            def run(cmd, **kw):
+                calls.append(cmd)
+                return done('0081;5f000000;Safari;\n', code=0 if cmd[:3] == ['/usr/bin/xattr', '-p',
+                                                                             'com.apple.quarantine'] else 1)
+            with self.assertRaisesRegex(firmware.SetupError, 'xattr -dr com.apple.quarantine'):
+                firmware.check_quarantine(tools, run)
+            self.assertEqual(calls, [['/usr/bin/xattr', '-p', 'com.apple.quarantine', str(exe)]])  # read only
+            firmware.check_quarantine(tools, lambda cmd, **kw: done('', 'No such xattr', 1))       # clean: no error
+
+    def test_loader_architecture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools = Path(folder) / 'arduino'
+
+            def run_for(file_says, rosetta):
+                def run(cmd, **kw):
+                    return done(file_says) if cmd[0] == '/usr/bin/file' else done(code=rosetta)
+                return run
+            universal = 'Mach-O universal binary with 2 architectures: [x86_64:Mach-O] [arm64:Mach-O]'
+            self.assertEqual(firmware.loader_architecture(tools, run_for(universal, 1)),
+                             (True, 'loader tools: arm64 + x86_64 (native on this Mac)'))
+            ok, text = firmware.loader_architecture(tools, run_for('Mach-O 64-bit executable x86_64', 0))
+            self.assertTrue(ok)
+            self.assertIn('Rosetta 2', text)
+            ok, text = firmware.loader_architecture(tools, run_for('Mach-O 64-bit executable x86_64', 1))
+            self.assertFalse(ok)
+            self.assertIn('softwareupdate --install-rosetta', text)
+            ok, _ = firmware.loader_architecture(tools, run_for('Mach-O 64-bit executable x86_64', 1), 'macos-x64')
+            self.assertTrue(ok)                                    # an Intel Mac runs x86_64 natively
+
+    def test_mac_setup_has_no_folder_limit_and_checks_quarantine_and_loader(self):
+        tools = Path('/Users/' + 'x' * (firmware.MAX_ROOT_CHARS + 10)) / '.tools' / 'arduino'
+        log, order = [], []
+        with mock.patch.object(firmware, 'status', return_value={'ready': False}), \
+                mock.patch.object(firmware, 'ensure_cli', side_effect=lambda *a: order.append('cli') or True), \
+                mock.patch.object(firmware, 'check_quarantine', side_effect=lambda *a: order.append('quarantine')), \
+                mock.patch.object(firmware, 'ensure_config', side_effect=lambda *a: order.append('config') or False), \
+                mock.patch.object(firmware, 'ensure_core', side_effect=lambda *a: order.append('core') or True), \
+                mock.patch.object(firmware, 'loader_architecture', return_value=(True, 'loader tools: arm64')), \
+                mock.patch.object(firmware, 'ensure_receipt', side_effect=lambda *a: order.append('receipt') or True):
+            self.assertTrue(firmware.setup(tools, run=None, fetch_to=None, say=log.append))
+        self.assertEqual(order, ['cli', 'quarantine', 'config', 'core', 'quarantine', 'receipt'])
+        self.assertIn('Teensy core 1.62.0: loader tools: arm64', log)
+        with mock.patch.object(firmware, 'status', return_value={'ready': False}), \
+                mock.patch.object(firmware, 'ensure_cli', return_value=False), \
+                mock.patch.object(firmware, 'check_quarantine'), \
+                mock.patch.object(firmware, 'ensure_config', return_value=False), \
+                mock.patch.object(firmware, 'ensure_core', return_value=False), \
+                mock.patch.object(firmware, 'loader_architecture', return_value=(False, 'no Rosetta')):
+            with self.assertRaisesRegex(firmware.SetupError, 'no Rosetta'):
+                firmware.setup(tools, run=None, fetch_to=None, say=log.append)
+
+
+class CompileToolTests(unittest.TestCase):
+    """tools/compile_teensy_logger.py finds arduino-cli by this system's name and checks it against the
+    toolchain receipt before anything runs (a fake toolchain folder; nothing is compiled)."""
+
+    def fake_tools(self, folder, exe_name, payload=b'cli'):
+        from tools import compile_teensy_logger as ctl
+        tools = Path(folder) / 'arduino'
+        (tools / 'cli').mkdir(parents=True)
+        (tools / 'cli' / exe_name).write_bytes(payload)
+        (tools / 'toolchain-receipt.json').write_text(json.dumps(
+            {'cli_executable_sha256': hashlib.sha256(b'cli').hexdigest(), 'teensy_core_version': '1.62.0'}))
+        (tools / 'arduino-cli.yaml').write_text(json.dumps(firmware.settings_for(tools)))
+        platform = firmware.layout(tools, 'windows-x64')['platform']
+        platform.mkdir(parents=True)
+        (platform / 'platform.txt').write_text(f'{ctl.HOOK}="{{teensytools.path}}teensy_post_compile" -file=x\n')
+        return ctl, tools
+
+    def test_macos_uses_arduino_cli_without_exe_and_checks_its_hash(self):
+        for platform, name in (('darwin', 'arduino-cli'), ('win32', 'arduino-cli.exe')):
+            with self.subTest(platform), tempfile.TemporaryDirectory() as folder:
+                ctl, tools = self.fake_tools(folder, name)
+                with mock.patch.object(ctl, 'TOOLS', tools), \
+                        mock.patch.object(ctl, 'sys', SimpleNamespace(platform=platform)):
+                    _receipt, exe, config, env = ctl.toolchain()
+                    self.assertEqual(exe, tools / 'cli' / name)
+                    self.assertTrue(Path(env['TMPDIR']).is_relative_to(tools))
+                    (tools / 'cli' / name).write_bytes(b'tampered')
+                    with self.assertRaises(AssertionError):
+                        ctl.toolchain()
 
 
 @unittest.skipUnless((ROOT / 'tools' / 'package_workspace.py').is_file(),

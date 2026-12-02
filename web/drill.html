@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbital DAQ | Drill</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/connections.css"><link rel="stylesheet" href="/drill.css"><script src="/embed.js"></script><script src="/drill.js" defer></script></head><body>
+<!-- Drill tab (motor builds only). Every value the Teensy is asked for is checked on the Teensy against the
+     ceilings compiled into its firmware; it refuses, never clamps. STOP is in the app's top bar on every tab
+     (Space or Esc); on this page opened on its own, the STOP button below is the same command. -->
+<header class="cross-page"><div><div class="eyebrow">ORBITAL / MOTOR PACKAGE</div><h1>Drill</h1></div><div class="buttons"><a class="button" href="/connections">Connect ↗</a></div></header>
+<div class="notice">Motor package, PROVISIONAL: not yet run on hardware. There is no hardware E-stop yet: STOP here is the main stop, and the lab supply's output switch is the hardware backup. The feed axis is vertical; STOP keeps the feed driver enabled so the carriage holds. The feed driver's ENA is not wired for now, so the driver holds whenever it has power and Disarm only ends motion (it does not release the motor); if ENA is wired later, Disarm switches the driver off and the carriage may slide down.</div>
+<div id="drillError" role="alert" hidden></div>
+<div id="drillUnavailable" class="drill-unavailable"><h2>No motor build connected</h2><p id="drillReason">Checking...</p><p class="muted">The motor controls appear when the Teensy on the Connect tab runs the motor build of the logger (it sends a motor status line). For a simulated rig, start the app with ORBITAL_SIM_MOTOR=1 and connect the port named SIM-MOTOR (SYNTHETIC).</p></div>
+<div id="drillWorkspace" class="drill-workspace" hidden>
+<button id="pageStop" class="stop-button page-stop" type="button" hidden>STOP <span>Space or Esc</span></button>
+<section class="drill-state" aria-label="Motor state">
+  <div class="state-main"><div class="eyebrow">STATE</div><strong id="mState">-</strong><span id="mReason" class="reason"></span><span id="mSynthetic" class="synthetic-tag" hidden>SYNTHETIC</span></div>
+  <dl class="state-facts">
+    <dt>Position</dt><dd id="mPos">-</dd>
+    <dt>Depth in run</dt><dd id="mDepth">-</dd>
+    <dt>Commanded rate</dt><dd id="mRate">-</dd>
+    <dt>Feed driver</dt><dd id="mFeed">-</dd>
+    <dt>Drill</dt><dd id="mDrill">-</dd>
+    <dt>Axial force</dt><dd id="mForce">-</dd>
+    <dt>Limits</dt><dd id="mLimits">-</dd>
+    <dt>Driver alarm, E-stop</dt><dd id="mAlarm">-</dd>
+    <dt>Heartbeat</dt><dd id="mHeartbeat">-</dd>
+    <dt>Last stop, run end</dt><dd id="mLast">-</dd>
+  </dl>
+</section>
+<div class="drill-columns">
+<section aria-labelledby="setupTitle"><h2 id="setupTitle">Setup</h2>
+  <div class="buttons"><button id="armButton" type="button" class="primary-action">Arm (feed driver on)</button><button id="resetButton" type="button">Reset after stop</button><button id="disarmButton" type="button" title="Ends motion. With ENA wired it also switches the feed driver off (the vertical carriage may slide down)">Disarm</button></div>
+  <h3>Jog</h3>
+  <div class="jog-row"><label for="jogDistance">Distance</label><select id="jogDistance"><option value="100">0.1 mm</option><option value="1000" selected>1 mm</option><option value="5000">5 mm</option><option value="10000">10 mm</option></select>
+  <label for="jogSpeed">Speed</label><select id="jogSpeed"><option value="250">0.25 mm/s</option><option value="1000" selected>1 mm/s</option><option value="2000">2 mm/s</option></select></div>
+  <div class="buttons"><button id="jogUp" type="button">Jog up</button><button id="jogDown" type="button">Jog down</button></div>
+  <h3>Drill motor (speed from the driver's own knob)</h3>
+  <div class="buttons"><button id="drillFwd" type="button">Drill on, forward</button><button id="drillRev" type="button">Drill on, reverse</button><button id="drillOff" type="button">Drill off</button></div>
+  <p class="muted">Jog and drill on need ARMED (or DONE). A jog toward an open limit switch, or down while the axial force is over its limit, is refused by the Teensy.</p>
+</section>
+<section aria-labelledby="runTitle"><h2 id="runTitle">Drilling run</h2>
+  <form id="paramForm" class="param-grid"></form>
+  <div class="buttons"><button id="sendParams" type="button">Send parameters</button><button id="startRun" type="button" class="primary-action">Start run</button></div>
+  <p id="paramNote" class="muted">Values go to the Teensy one by one; it checks each against its ceilings and refuses anything above them. The run: optional homing to the top switch, approach to the start depth, drill on and spin-up, feed to the target depth (or the drill time limit), dwell, retract to the start point, drill off.</p>
+</section>
+</div>
+<section aria-labelledby="limitsTitle"><h2 id="limitsTitle">Ceilings and configuration in this firmware</h2>
+  <div class="table-scroll"><table><thead><tr><th>Item</th><th>Value</th></tr></thead><tbody id="ceilingRows"><tr><td colspan="2">Waiting for the motor status reply.</td></tr></tbody></table></div>
+  <p class="muted">Compiled into the firmware (motor_config.h, PROVISIONAL). Changing them needs a new build; no command can raise them.</p>
+</section>
+<section aria-labelledby="logTitle"><h2 id="logTitle">Commands and replies</h2><ul id="commandLog" class="command-log"><li>No commands yet.</li></ul></section>
+</div>
+</body></html>

@@ -316,11 +316,16 @@ class LoggerFirmwareContractTests(unittest.TestCase):
         sources=fw_sources()
         pins_h=sources['pins.h']
         self.assertNotRegex(pins_h,r'constexpr\s+uint8_t\s+k\w*(Step|Dir|Enable|Motor|Pwm)\w*\s*=')
+        # The motor package (ORBITAL_MOTOR=1 build only) drives its own pins, from motor_impl.h and nowhere else;
+        # tests/test_motor.py checks that it is compiled only in the motor build and its pins avoid these.
+        motor_pins={'mcfg::kPinStep','mcfg::kPinDir','mcfg::kPinEna','mcfg::kPinDrillEn','mcfg::kPinDrillDir',
+                    'mcfg::kPinDrillPwm'}
         for name,text in ((n,code_only(s)) for n,s in sources.items()):
+            allowed=ALLOWED_OUTPUT_PINS|motor_pins if name=='motor_impl.h' else ALLOWED_OUTPUT_PINS
             for target in re.findall(r'pinMode\(\s*([\w:.]+)\s*,\s*OUTPUT\s*\)',text):
-                self.assertIn(target,ALLOWED_OUTPUT_PINS,f'{name}: pinMode({target}, OUTPUT)')
+                self.assertIn(target,allowed,f'{name}: pinMode({target}, OUTPUT)')
             for target in re.findall(r'digitalWrite(?:Fast)?\(\s*([\w:.]+)\s*,',text):
-                self.assertIn(target,ALLOWED_OUTPUT_PINS,f'{name}: digitalWrite({target})')
+                self.assertIn(target,allowed,f'{name}: digitalWrite({target})')
             self.assertNotRegex(text,r'\b(analogWrite|tone|AccelStepper)\s*\(',name)
             if name!='i2c_engine.cpp':
                 self.assertNotIn('portModeRegister',text,name+': raw GPIO direction changes are only for I2C recovery')
@@ -422,7 +427,7 @@ class LoggerFirmwareContractTests(unittest.TestCase):
         self.assertIs(receipt['loader_notification_hook_disabled'],True)
         self.assertIs(receipt['own_files_warning_free'],True)
         built={b['variant'] for b in receipt['builds'] if not b['wextra'] and b['returncode']==0 and b.get('artifacts')}
-        self.assertEqual(built,{'default','synth','stall_synth','drill_spi'})
+        self.assertEqual(built,{'default','synth','stall_synth','drill_spi','motor','motor_nolimits','motor_estop'})
         for b in receipt['builds']:
             self.assertEqual(b['warnings_own_files'],[],b['variant'])
         current={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest()

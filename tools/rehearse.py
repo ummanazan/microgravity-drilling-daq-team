@@ -11,6 +11,9 @@ Steps (each a PASS/FAIL row):
   7. card commands (logger firmware 0.4.0) against tools/daqlink/fake_device: list, download a drill-IMU
      session through the app's own connection with damaged lines on the way, byte-compare, stage-d on the
      download, and send the sensor config
+  8. motor package (logger built with ORBITAL_MOTOR=1), on the SYNTHETIC rig of tools/daqlink/motor_sim.py in
+     simulated time: a full sequence with homing to DONE, then STOP mid-feed, a limit trip, a force-limit stop and
+     a PC-loss stop, each latched with the drill off and the feed driver still holding
 
 Usage: .venv\\Scripts\\python.exe tools\\rehearse.py [--quick] [--keep DIR] [--json]
 Exit 0 when every row passes. Nothing touches a serial port, the board or the network.
@@ -224,8 +227,13 @@ class Rehearsal:
                         builder=lambda v: calls.append(('build', v)), input_fn=lambda prompt: calls.append(prompt))
         text = out.getvalue()
         ok = rc == flash.EXIT_REFUSED and not calls and 'REFUSED' in text
-        if ok and sys.platform != 'win32':     # the flash script refuses outright off Windows (toolchain is Windows-only)
-            return ok, 'refused (flashing runs on Windows only for now); nothing compiled, copied or run'
+        if ok and sys.platform not in flash.SUPPORTED:    # no pinned toolchain here: refused outright
+            return ok, 'refused (flashing is set up on Windows and macOS only); nothing compiled, copied or run'
+        if (sys.platform == 'darwin' and rc == 2 and not calls
+                and not (flash.TOOLS / 'toolchain-receipt.json').is_file()):
+            # The firmware tools are optional on a Mac (Setup.command asks); without them there is no plan to show.
+            return True, ('firmware tools not set up on this Mac (optional: Setup.command --firmware); '
+                          'nothing compiled, copied or run')
         return ok, 'refused without --i-have-the-board; nothing compiled, copied or run' if ok else text[-300:]
 
     # -- 7. card commands (orbital-cmd/2, firmware 0.4.1) against the fake logger, through the app's connection path
@@ -275,6 +283,82 @@ class Rehearsal:
                     f"{report['bytes']} B byte-identical {same} with {fake.data_lines} data lines (1 in 13 damaged); "
                     f"stage-d on the download {'PASS' if stage.passed else 'FAIL'}; config {config['status']}")
 
+    # -- 8. motor package on the simulated rig (simulated time, about a second of wall time)
+    def motor_package(self):
+        from tools.daqlink import motor_proto as mp
+        from tools.daqlink.motor_sim import MotorSim, SimRig
+
+        class Run:
+            def __init__(self, **rig):
+                self.sim, self.t, self.rid = MotorSim(0, rig=SimRig(**rig)), 0, 0
+
+            def cmd(self, op, **args):
+                self.rid += 1
+                self.sim.advance(self.t)
+                return self.sim.handle(mp.parse_motor_request(mp.encode_request(self.rid, op, **args)[:-1]))
+
+            def run(self, seconds, beat=True, until=()):
+                for _ in range(int(seconds * 10)):
+                    self.t += 100_000
+                    if beat:
+                        self.cmd('motor_hb')
+                    self.sim.advance(self.t)
+                    if self.sim.core.state in until:
+                        break
+                return self.sim.core.state
+
+            def setup(self, **params):
+                self.cmd('motor_hb')
+                assert self.cmd('motor_arm')['status'] == 'ok'
+                self.run(0.4)
+                for name, value in params.items():
+                    reply = self.cmd('motor_set', name=name, value=value)
+                    assert reply['status'] == 'ok', (name, reply)
+
+        held = lambda c: (not c.drill_on and not c.moving and c.feed_enabled)
+        results = []
+        full = Run(top_um=-4000, surface_um=6000)
+        full.setup(home=1, start_um=8000, depth_um=12000, approach_ums=4000, feed_ums=400, retract_ums=4000,
+                   dwell_ms=500, spinup_ms=500, force_limit=4000000)
+        full.cmd('motor_start')
+        seen = []
+        for _ in range(900):
+            full.run(0.1)
+            if not seen or seen[-1] != full.sim.core.state:
+                seen.append(full.sim.core.state)
+            if full.sim.core.state in ('DONE', 'FAULT', 'STOPPED'):
+                break
+        ok_full = seen == ['HOMING', 'APPROACH', 'DRILL', 'DWELL', 'RETRACT', 'DONE'] and full.sim.core.pos == 0
+        results.append(('sequence ' + '>'.join(seen), ok_full))
+        stop = Run()
+        stop.setup(home=0, depth_um=6000, feed_ums=300, spinup_ms=200, force_limit=4000000)
+        stop.cmd('motor_start')
+        stop.run(20, until=('DRILL',))
+        stop.run(1.5)
+        stop.cmd('motor_stop')
+        results.append(('STOP mid-feed', stop.sim.core.state == 'STOPPED' and held(stop.sim.core)))
+        limit = Run(bottom_um=2500, surface_um=90000)
+        limit.setup()
+        limit.cmd('motor_jog', dir='down', um=10000, ums=2000)
+        limit.run(10, until=('FAULT',))
+        results.append(('limit trip', (limit.sim.core.state, limit.sim.core.reason) == ('FAULT', 'limit_bottom')
+                        and held(limit.sim.core)))
+        force = Run(surface_um=1500)
+        force.setup(home=0, depth_um=8000, feed_ums=800, drill=0, spinup_ms=0, force_limit=300000)
+        force.cmd('motor_start')
+        force.run(20, until=('FAULT', 'DONE'))
+        results.append(('force limit', (force.sim.core.state, force.sim.core.reason) == ('FAULT', 'force')
+                        and held(force.sim.core)))
+        lost = Run(surface_um=90000)
+        lost.setup()
+        lost.cmd('motor_jog', dir='down', um=8000, ums=500)
+        lost.run(1)
+        lost.run(3, beat=False, until=('STOPPED',))
+        results.append(('PC loss', (lost.sim.core.state, lost.sim.core.reason) == ('STOPPED', 'pc_lost')
+                        and held(lost.sim.core)))
+        ok = all(r for _, r in results)
+        return ok, '; '.join(f"{name} {'ok' if r else 'FAILED'}" for name, r in results)
+
     def run(self):
         steps = [('virtual_logger flight session', self.flight), ('logcheck flight session', self.logcheck),
                  ('daqcal dead-weight and six-position', self.calibrate), ('daqcal apply + inertial', self.apply),
@@ -283,7 +367,8 @@ class Rehearsal:
                  ('bringup stage-a --stall', self.stage_a_stall), ('bringup stage-a --power-cuts 2', self.stage_a_cuts),
                  ('bringup stage-b', self.stage_b), ('bringup stage-c', self.stage_c), ('bringup stage-d', self.stage_d),
                  ('bringup stage-e', self.stage_e), ('flash script plan-only', self.flash_plan),
-                 ('card commands (fake logger)', self.card_commands)]
+                 ('card commands (fake logger)', self.card_commands),
+                 ('motor package (simulated rig)', self.motor_package)]
         self.say('SYNTHETIC REHEARSAL (no hardware; every dataset is generated and labelled SYNTHETIC)')
         dependent = {'logcheck flight session', 'daqcal apply + inertial', 'run export into RunStore'}
         for name, fn in steps:

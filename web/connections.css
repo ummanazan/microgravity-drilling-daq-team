@@ -111,3 +111,4 @@ tr.off { color:var(--muted); }
 .card-progress progress { flex:1 1 220px; height:10px; accent-color:var(--accent); }
 #cardCancel { color:var(--danger); min-height:28px; padding:3px 10px; font-size:11px; }
 #cardResult:empty { display:none; }
+.card-hint { margin:10px 0 4px; color:var(--ink); font-weight:600; }

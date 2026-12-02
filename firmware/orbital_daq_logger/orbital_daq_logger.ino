@@ -24,6 +24,9 @@
 #include "drivers.h"
 #include "inputs.h"
 #include "log_format.h"
+#if ORBITAL_MOTOR
+#include "motor.h"
+#endif
 #include "packer.h"
 #include "ring.h"
 #include "sd_writer.h"
@@ -97,6 +100,9 @@ void setup() {
   synth::begin(util::getLe32(g_session.id));
   inputs::startHousekeeping();
   src::pushEvent(clk::nowUs(), odl::kEventBoot, g_session.resetCause);
+#if ORBITAL_MOTOR
+  motor::begin();          // motor build: outputs already idle since startup_early_hook; inputs, core, step tick
+#endif
   cmd::begin();            // command parser self-test (reported in the hello)
   usb::begin(g_session.idHex, g_session.golden.ok);
 }
@@ -107,5 +113,8 @@ void loop() {
   sdw::service();
   usb::service();
   cmd::service();
+#if ORBITAL_MOTOR
+  motor::service();        // motor build: 10 Hz motor telemetry line (skipped when USB is full)
+#endif
   if (inputs::closeRequested() && !sdw::closed()) sdw::close(1);   // 1 = STOP long press
 }

@@ -3,11 +3,12 @@
 # it in Terminal from the project folder with options, for example:  ./Setup.command --recreate-venv
 # The macOS twin of Setup.cmd. It finds Python 3.13 (python.org's install path first, then python3.13 on
 # PATH, Homebrew's paths, then python3 if that is 3.13), then runs tools/setup_workspace.py, which creates
-# .venv in this folder, installs requirements-lock-macos.txt into it and ends with the doctor
-# (python -m tools.doctor: one PASS / FAIL / INFO line per check). Running it again changes nothing.
+# .venv in this folder, installs requirements-lock-macos.txt into it, optionally sets up the firmware
+# tools in .tools/arduino (the macOS builds of arduino-cli 1.5.1 and Teensy core 1.62.0; it asks, like
+# Setup.cmd), and ends with the doctor (python -m tools.doctor: one PASS / FAIL / INFO line per check).
+# Running it again changes nothing.
 # Everything stays inside this folder: no PATH, shell profile, Homebrew, conda or global Python changes.
-# Compiling and flashing the Teensy stay on Windows for now, so the firmware tools are not set up here.
-# Options: --recreate-venv, --no-doctor, --yes, --no-pause.
+# Options: --firmware / --no-firmware, --recreate-venv, --no-doctor, --yes, --no-pause.
 cd "$(dirname "$0")" || exit 1
 NOPAUSE=""
 for arg in "$@"; do

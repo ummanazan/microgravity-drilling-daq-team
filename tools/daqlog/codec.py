@@ -83,8 +83,17 @@ EVENT_HALL_EDGE = 4   # arg: cumulative Hall edge count (one spindle revolution 
 EVENT_SYNC_LED = 5    # arg: sync code word index (LED edge timestamped at the pin write)
 EVENT_SD_ERROR = 6    # arg: SdFat error code (low 8 bits) | (SdFat error data << 8)
 EVENT_CLOSE = 7       # arg: close reason (1 = STOP long press, 2 = low voltage, 3 = host-less timeout)
+# Motor package, ORBITAL_MOTOR=1 builds only (docs/LOG_FORMAT.md "Motor events"); tools/daqlink/motor_proto.py
+# has the state, reason, op and parameter tables the arguments index into.
+EVENT_MOTOR_STATE = 8    # arg: state | reason << 8 | end reason << 16 | homed << 24
+EVENT_MOTOR_POS = 9      # arg: position in steps, int32 two's complement (down positive)
+EVENT_MOTOR_RATE = 10    # arg: commanded rate, int32 milli-steps per second (down positive)
+EVENT_MOTOR_CMD = 11     # arg: motor op | result << 8 | accepted << 16 (result 255: unknown parameter name)
+EVENT_MOTOR_PARAM = 12   # arg: parameter index << 24 | value (low 24 bits)
 EVENT_NAMES = {EVENT_BOOT: 'BOOT', EVENT_MARK: 'MARK', EVENT_STOP: 'STOP', EVENT_HALL_EDGE: 'HALL_EDGE',
-               EVENT_SYNC_LED: 'SYNC_LED', EVENT_SD_ERROR: 'SD_ERROR', EVENT_CLOSE: 'CLOSE'}
+               EVENT_SYNC_LED: 'SYNC_LED', EVENT_SD_ERROR: 'SD_ERROR', EVENT_CLOSE: 'CLOSE',
+               EVENT_MOTOR_STATE: 'MOTOR_STATE', EVENT_MOTOR_POS: 'MOTOR_POS', EVENT_MOTOR_RATE: 'MOTOR_RATE',
+               EVENT_MOTOR_CMD: 'MOTOR_CMD', EVENT_MOTOR_PARAM: 'MOTOR_PARAM'}
 
 # ADC status bits (u8 in AXIAL_ADC and TORQUE_ADC records)
 ADC_STATUS_CR = 0x01            # NAU7802 PU_CTRL.CR was set when the conversion was read

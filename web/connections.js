@@ -120,9 +120,14 @@
  }
  // ---- Card on the Teensy (logger firmware 0.4.0: list sessions, download one, send DAQCONFIG.TXT).
  // cardModel() turns /api/card/state into plain rows and sentences (no DOM) so it can be tested on its own.
+ // ctx: boot = the connected logger's boot id (null when not connected), listedBoot = the boot the list was last
+ // asked for, autoError = why the automatic list failed. Each new connection (a new boot) lists the sessions once
+ // by itself (autoList), so the Download buttons are there without a click: the bench found nobody looks for
+ // them behind List sessions (2026-12-02). Listing is an allowlisted, read-only card command.
  const megabytes=n=>(n/1e6).toFixed(1)+' MB';
- function cardModel(c){
-  if(!c)return {note:'Card state unavailable.',canList:false,canSend:false,rows:[],progress:null,result:'',problems:[]};
+ const CARD_LIST_HINT='Click List sessions to see the sessions on the card and their Download buttons.';
+ function cardModel(c,ctx={}){
+  if(!c)return {note:'Card state unavailable.',canList:false,canSend:false,rows:[],progress:null,result:'',problems:[],autoList:false,hint:'',emptyText:'No list yet.'};
   const running=Boolean(c.job&&c.job.status==='running')||Boolean(c.busy);
   const note=c.available?`Logger ${c.commands.protocol}: ${c.commands.ops.join(', ')}. Downloads are saved in ${c.sessions_dir} and checked chunk by chunk and file by file (CRC-32). The session being written now cannot be downloaded.`:c.reason;
   const rows=(c.sessions?.sessions||[]).map(s=>({name:s.name,files:String(s.files),size:megabytes(s.bytes),
@@ -142,26 +147,45 @@
    result=(result?result+' ':'')+`Sensor config (${c.config.project}, ${c.config.bytes} bytes): ${verdict}`+(t.old_file?` The previous file is kept on the card as ${t.old_file}.`:'')+(t.status==='ok'?' Power-cycle the Teensy to apply it.':'');
    problems=t.problems||[];
   }
-  return {note,canList:c.available&&!running,canSend:c.available&&!running,rows,progress,result,problems};
+  const autoList=Boolean(c.available&&!running&&ctx.boot&&ctx.boot!==ctx.listedBoot);
+  const listing=c.busy==='listing sessions'||autoList;
+  let hint='';
+  if(c.available){
+   if(listing)hint='Listing the sessions on the card...';
+   else if(ctx.autoError)hint=`The sessions could not be listed by themselves (${ctx.autoError}). ${CARD_LIST_HINT}`;
+   else if(!rows.length)hint=CARD_LIST_HINT;
+   else hint='Press Download on a row marked closed (usually the one just below "being written now"). The session being written now is the one recording at this moment: unplug USB to end it, plug back in and connect, and it is listed as closed.';
+  }
+  const emptyText=listing&&c.available?'Listing the sessions on the card...':c.sessions?'No sessions on the card.':c.available?'No list yet. '+CARD_LIST_HINT:'No list yet.';
+  return {note,canList:c.available&&!running,canSend:c.available&&!running,rows,progress,result,problems,autoList,hint,emptyText};
  }
  window.connectionCardModel=cardModel;
+ // The boot id of the connected logger (an older hello without one: port and firmware), or null.
+ function cardBoot(){const s=state.snapshot,m=s&&s.manifest;return m?(m.boot_id||`${s.port}|${m.firmware}`):null;}
+ async function listSessions(auto){
+  state.cardListedBoot=cardBoot();if(!auto)state.cardAutoError=null;
+  try{renderCard(await request('/api/card/sessions',{}));}
+  catch(e){if(!auto)throw e;state.cardAutoError=e.message||String(e);}
+ }
  function renderCard(c){
-  const m=cardModel(c);state.card=c;
+  const m=cardModel(c,{boot:cardBoot(),listedBoot:state.cardListedBoot,autoError:state.cardAutoError});state.card=c;
+  if(m.autoList)listSessions(true);   // once per connection; the reply renders the rows
   q('cardNote').textContent=m.note;q('cardList').disabled=!m.canList;q('cardSendConfig').disabled=!m.canSend;
+  q('cardHint').textContent=m.hint;q('cardHint').hidden=!m.hint;
   q('cardRows').replaceChildren(...m.rows.map(r=>{const row=el('tr');for(const text of [r.name,r.files,r.size,r.state,r.local])row.append(el('td',text));
    const cell=el('td'),button=el('button','Download');button.type='button';button.disabled=!r.canDownload;button.onclick=action(()=>cardDownload(r.name));cell.append(button);row.append(cell);row.className=r.state==='closed'?'':'off';return row;}));
-  if(!m.rows.length){const row=el('tr'),cell=el('td',c&&c.sessions?'No sessions on the card.':'No list yet.');cell.colSpan=6;row.append(cell);q('cardRows').append(row);}
+  if(!m.rows.length){const row=el('tr'),cell=el('td',m.emptyText);cell.colSpan=6;row.append(cell);q('cardRows').append(row);}
   q('cardProgress').hidden=!m.progress;if(m.progress){q('cardBar').value=m.progress.value;q('cardProgressText').textContent=m.progress.text;}
   q('cardResult').textContent=m.result;
   q('cardProblems').hidden=!m.problems.length;q('cardProblems').replaceChildren(...m.problems.map(text=>el('li',text)));
  }
  async function cardDownload(session){renderCard(await request('/api/card/download',{session}));}
- q('cardList').onclick=action(async()=>{q('cardList').disabled=true;renderCard(await request('/api/card/sessions',{}));});
+ q('cardList').onclick=action(async()=>{q('cardList').disabled=true;await listSessions(false);});
  q('cardSendConfig').onclick=action(async()=>{q('cardSendConfig').disabled=true;renderCard(await request('/api/card/send-config',{project:q('projectSelect').value}));});
  q('cardCancel').onclick=action(async()=>renderCard(await request('/api/card/cancel',{})));
  function render(s){
   state.snapshot=s;q('connectionState').textContent=s.state;q('provenance').textContent=s.provenance==='UNKNOWN'?'UNKNOWN':s.provenance+' / FIRMWARE-DECLARED';q('recordingState').textContent=s.recording?'RECORDING':'NOT RECORDING';
-  q('transportLines').textContent=`Configured control lines: DTR ${s.control_lines.dtr?'asserted':'deasserted'}, RTS ${s.control_lines.rts?'asserted':'deasserted'}. The live view writes nothing; only the card commands you click under Card on the Teensy are sent.`;
+  q('transportLines').textContent=`Configured control lines: DTR ${s.control_lines.dtr?'asserted':'deasserted'}, RTS ${s.control_lines.rts?'asserted':'deasserted'}. The live view writes nothing; the only commands sent are the card commands under Card on the Teensy (after each connect it lists the sessions once by itself; everything else needs a click).`;
   const m=s.manifest;q('deviceMeta').replaceChildren();
   const fields=m?[['Device id',m.device_id],['Firmware',m.firmware],['Protocol',m.protocol],['Boot id',m.boot_id],['Port',s.port],['Identity evidence',m.identity_evidence]]:[['Identification','No validated firmware manifest'],['Port',s.port||'Closed']];
   for(const [key,value] of fields)q('deviceMeta').append(el('dt',key),el('dd',value));

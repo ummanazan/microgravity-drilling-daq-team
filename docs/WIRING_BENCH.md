@@ -70,9 +70,9 @@ Torque ADC on Wire2:
 | 3V3 | | VIN | 3.3 V power | red | never 5 V |
 | GND | | GND | ground | black | |
 
-Load cell to each ADC board (screw terminal). **Verify the colours against the datasheet for the cell you actually have (FRC4163_0 50 kg or FRC4161_0 10 kg, see "Open before wiring" in docs/BENCH_GUIDE.md) before wiring**; the colours below are the common convention, not checked for this cell:
+Load cell to each ADC board (screw terminal). The delivered cell is an S-type "A-ST01", 50 kg, 2.0 mV/V plus or minus 0.2%, input resistance 380 plus or minus 10 ohm, output resistance 350 plus or minus 5 ohm, excitation 5 to 18 V DC, safe overload 150% of full scale; wires: excitation + red, excitation - black, signal + green, signal - white (from its label, photographed 2026-12-01). Whether the second cell is the same model is not confirmed. The NAU7802 board excites the bridge at 3.0 V, below the cell's stated 5 V minimum. That only lowers the signal: 2.0 mV/V x 3.0 V = 6 mV at full scale, inside the NAU7802 input range at gain 128 (plus or minus 0.5 x 3.0 V / 128 = 11.7 mV, calculated from the datasheet formula). Before wiring, check the bridge with a meter, cell disconnected: E+ to E- (red to black) about 380 ohm, A+ to A- (green to white) about 350 ohm.
 
-| ADC terminal | Bridge wire | Usual colour (VERIFY) |
+| ADC terminal | Bridge wire | A-ST01 colour (label) |
 |---|---|---|
 | E+ | excitation + | red |
 | E- | excitation - | black |
@@ -151,6 +151,77 @@ Since firmware 0.3.0 the logger computes this same estimate at boot for whatever
 - [ ] The ACS37800 board's address jumpers are as delivered (0x60).
 - [ ] Nothing connected to INT1, INT2, DRDY, the ACS37800 high-current terminals, pin 22 or any motor driver.
 
+## Motor package wiring (PROVISIONAL, motor build only)
+
+Status 2026-12-01: designed and compiled, never flashed, never wired. Only the `motor` and `motor_nolimits` firmware builds (`ORBITAL_MOTOR=1`, `tools/compile_teensy_logger.py`) drive these pins; the default logger build drives none of them. The flash tool does not list the motor builds (they are compiled and flashed with `--hex`): flashing them, and wiring any of this, needs a separate go-ahead for each stage (M0 power and E-stop, M1 inputs only, then M2 feed jog, M3 homing and limits, M4 drill). The step-by-step procedure, simulation first, is [LAB_WALKTHROUGH.md, walkthrough 3](LAB_WALKTHROUGH.md#walkthrough-3-motors-simulation-then-stages-m0-to-m4). The `motor_estop` build (`ORBITAL_MOTOR_ESTOP=1`) adds the E-stop sense input on pin 27, for use once the E-stop is wired. Pin source: `firmware/orbital_daq_logger/motor_config.h` (mirrored in `hardware/teensy41_bench_profile.json` under `motor_build`).
+
+There is no hardware E-stop yet. Until one is fitted, the hardware backup is the lab supply's output switch, with a hand on it. The app's STOP (Space or Esc) is the main stop.
+
+### Teensy pins
+
+Terminal names below are the ones printed on the delivered drivers (photos of the CL57T and BLD-510B labels, 2026-12-01).
+
+| Teensy pin | Direction | Function | Goes to | Level at boot | Verified? |
+|---|---|---|---|---|---|
+| 7 | output | feed STEP | SN74AHCT125N pin 2 (1A); 1Y (pin 3) to CL57T PUL+; CL57T PUL- to GND | LOW (no pulse) | no |
+| 8 | output | feed DIR | SN74AHCT125N pin 5 (2A); 2Y (pin 6) to CL57T DIR+; CL57T DIR- to GND | LOW | no |
+| 9 | output | feed ENA | NOT WIRED (decision 2026-12-01): CL57T ENA+ and ENA- stay open | HIGH (unused) | not used |
+| 14 | output | drill EN | SN74AHCT125N pin 9 (3A); 3Y (pin 8) to BLD-510B EN | HIGH = drill off | no: EN logic assumed |
+| 15 | output | drill F/R | SN74AHCT125N pin 12 (4A); 4Y (pin 11) to BLD-510B F/R. Not wired for now (direction fixed) | LOW | not used |
+| 33 | output | drill speed | not wired: BLD-510B SV is a 0 to 5 V analog input; pin held LOW, never driven | LOW | not used |
+| 20 | input, pull-up | top limit | NC switch contact to GND | open = tripped | no |
+| 21 | input, pull-up | bottom limit | NC switch contact to GND | open = tripped | no |
+| 26 | input, pull-up | CL57T ALM | CL57T ALM (an output referred to the driver's COM-, there is no ALM+/ALM-), COM- to GND. Not wired for now; ignored in this build | LOW = alarm (assumed) | no: output type and polarity |
+| 27 | input, pull-up | E-stop sense | the SN74AHCT125N OE node: E-stop contact 2 to GND, 10 kOhm pull-up to Teensy 3.3 V (stage M0, [LAB_WALKTHROUGH.md](LAB_WALKTHROUGH.md#the-e-stop-parked-design)); read only by the `motor_estop` build, ignored by the others | HIGH = pressed or broken wire | not fitted |
+| 22 | input (logger, stage E) | drill speed pulses | BLD-510B PG: NOT CONNECTED until its output level and pulses per rev are measured (3.3 V maximum at the pin) | | no |
+
+The outputs are set to these levels in `startup_early_hook()`, microseconds after reset (before setup and the 300 ms USB start-up delay). Before that the pins float, so fit the pull resistors below.
+
+### Feed ENA is not wired (2026-12-01)
+
+The CL57T manual gives ENA as "effective high level 3.5 to 24 V, effective low 0 to 0.5 V" and "default no connection". With ENA+ and ENA- left open the driver is enabled whenever it has power, so it holds the vertical carriage from power-up. Nothing in the motor build depends on ENA: pin 9 still follows Arm and Disarm, but it goes nowhere, so Arm only allows motion and Disarm only ends it (it does not release the motor). The status reply and the Drill tab say `ena: not wired`. To wire it later: AHCT125 output to ENA+, ENA- to GND (HIGH = disabled, matching the manual), and build with `ORBITAL_MOTOR_ENA=1`; then Disarm releases the motor and the carriage may slide down.
+
+### SN74AHCT125N (3.3 V in, 5 V out)
+
+- One chip covers all four signals: STEP (1A/1Y), DIR (2A/2Y), drill EN (3A/3Y), drill F/R (4A/4Y).
+- Pin 14 VCC to the Teensy **VIN** pin (USB 5 V), not to any driver supply. Pin 7 GND to Teensy GND and to the signal grounds (CL57T PUL-, DIR-; BLD-510B GND).
+- OE pins 1, 4, 10, 13: to GND for now (outputs on). The parked E-stop proposal lifts them high with a 10 kOhm pull-up when the button opens, so step and direction go high-impedance while the feed driver keeps holding.
+- Pull resistors on the buffer INPUTS (Teensy side), so a Teensy in reset or in the bootloader leaves the motors safe: STEP (1A) 10 kOhm to GND; drill EN (3A) 10 kOhm to 3.3 V (drill off).
+- 100 nF from VCC to GND at the chip.
+- The AHCT125 sources about 8 mA per output at 5 V. Wire the CL57T common-cathode: PUL+ and DIR+ from the buffer outputs, PUL- and DIR- to GND. Measure the input current in stage M1 before relying on it.
+
+### CL57T (feed), from its label
+
+- Control terminals: PUL+, PUL-, DIR+, DIR-, ENA+, ENA-, ALM, BRK, COM- (ALM and BRK are outputs referred to COM-). Encoder: EB+, EB-, EA+, EA-, VCC, EGND. Motor: A+, A-, B+, B-. Power: +Vdc, GND, 18 to 50 V DC.
+- **Signal-level selector "5V | 24V"** next to PWR/ALM: set it to **5V** for these 5 V signals. A manual snippet says the factory setting is 24 V; check it before the first pulse.
+- Microstep DIP table on the label: 1600 pulses per rev = SW1 on, SW2 off, SW3 on, SW4 on (the firmware assumes 1600, `kPulsesPerRev`: 320 steps per mm on the 5 mm screw). SW5 direction (off CCW, on CW), SW6 control mode (off = closed loop), SW7 pulse mode (off = PUL/DIR), SW8 pulse filter (off = none). Check the switches on the bench.
+- Current rotary S1: codes 0 to 3 = 2.8 A peak (2 A RMS), 4 to 9 = 5.6 A peak (4 A RMS), A to F = 7 A peak (5 A RMS). Pick it from the motor's rated current (not chosen here).
+- Timing the firmware gives: 50 us pulse width, at least 450 us low at the 2 kHz ceiling, DIR set at least 100 us before the first pulse. Assumed driver needs: 2.5 us pulse, 5 us direction set-up (figures for this driver family, UNVERIFIED for this unit).
+- ALM: not read in this build (`ORBITAL_MOTOR_ALARM=0`). To use it: measure the ALM output (type, polarity, level against COM-), tie COM- to GND, ALM to pin 26, set `kAlarmActiveLevel`, build with `ORBITAL_MOTOR_ALARM=1`.
+- The axis is vertical and the SFU1605 screw is not self-locking. STOP keeps the driver enabled so the motor holds. With 24 V off the driver cannot hold: stage M0 checks whether the unpowered carriage creeps.
+
+### BLD-510B (drill), from its label and manual page
+
+- Control terminals: +5V (a 5 V power output), ALM (alarm output), PG (speed pulse output), SV (analog speed input, 0 to 5 V), BK (brake), EN (stop/start), F/R (CW/CCW), GND (signal ground). Control I/O is fully isolated. Hall block: +5V, HC, HB, HA, GND. Power: MC, MB, MA, GND, V+ (24 to 48 V DC; at 24 V 8.3 A continuous, 200 W, 15 A peak).
+- The logic page for EN, BK and SV is not photographed yet. Assumed: EN to GND = run (so the buffer output LOW runs the drill and HIGH, the boot level, stops it), BK to GND = brake (BK not wired), SV 0 to 5 V analog (not wired; the speed comes from the R-SL "Speed Limited" potentiometer). Check that page before wiring EN.
+- R-CS sets the current limit (0 = 0%, 5 = 50%, 10 = 100% of 10 A maximum).
+- F/R: not wired for now (fixed direction). The firmware's drill direction output is ignored until it is.
+- PG to pin 22: NOT CONNECTED until its output level and pulses per rev are measured (3.3 V maximum at the pin; stage E). The Hall cross-check stays on pin 2.
+
+### Power
+
+One Jesverty SPS-3010 bench supply (0 to 30 V, 0 to 10 A, one channel) feeds both drivers: the CL57T accepts 18 to 50 V, the BLD-510B 24 to 48 V, so set 24 V. The drill alone may draw 8.3 A continuous at 24 V, and the supply's 10 A limit is shared with the stepper. Its output switch is the hardware stop until the E-stop exists.
+
+### Limit switches (normally closed)
+
+- Snap-action switches, wired NC: common to GND, NC contact to pin 20 (top) or 21 (bottom). Closed = healthy (pin LOW), open = tripped or broken wire (pin HIGH, internal pull-up). Debounce: 4 samples at 20 kHz (200 us).
+- The `motor` build expects both switches. A missing switch reads as tripped: the carriage then cannot move toward it (fail-safe). For a first jog without switches use the `motor_nolimits` build (soft limits and the 10 mm jog cap only).
+- Long switch wires near the motor cables pick up noise; keep them twisted with their ground and away from the stepper phases.
+
+### Values that are PROVISIONAL (all in motor_config.h)
+
+Microstepping 1600 pulses per rev (matches the label's DIP table; the switches are not checked); drill EN logic (EN to GND = run); DIR direction (HIGH = down); ALM output type and polarity; ceilings: 2,000 pulses per s, feed 1 mm/s, moves 5 mm/s, jog 2 mm/s and 10 mm, travel 150 mm from home, run 10 min, dwell 60 s, spin-up 10 s, force limit at most 4,000,000 counts; ramp 10 mm/s^2; 300 ms enable settle; heartbeat timeout 1 s.
+
 ## Sources
 
 - Adafruit ISM330DHCX guide: https://learn.adafruit.com/lsm6dsox-and-ism330dhc-6-dof-imu (STEMMA QT, default address 0x6A, address change by solder jumper, INT pins; not re-read for this revision, the address facts come from the brief and DS13012)
@@ -158,4 +229,4 @@ Since firmware 0.3.0 the logger computes this same estimate at boot for whatever
 - Adafruit NAU7802 pinouts: https://learn.adafruit.com/adafruit-nau7802-24-bit-adc-stemma-qt-qwiic/pinouts (VIN, pull-ups, DRDY, E+ tied to AVDD, A+/A-)
 - SparkFun ACS37800 power meter product page: https://www.sparkfun.com/products/17873 (default address 0x60, SELV up to 60 V DC)
 - PJRC Teensy 4.1: https://www.pjrc.com/store/teensy41.html and Wire pins: https://www.pjrc.com/teensy/td_libs_Wire.html; Teensy core 1.62.0 `libraries/Wire/WireIMXRT.cpp` (LPI2C1 18/19, LPI2C3 17/16, LPI2C4 25/24)
-- Load-cell datasheet (Phidgets FRC4163_0 or FRC4161_0, whichever cell is fitted): to be checked for the bridge wire colours (not consulted here)
+- Load-cell label (A-ST01, 50 kg, photographed 2026-12-01): rated output, bridge resistances, excitation range and wire colours. No full datasheet consulted

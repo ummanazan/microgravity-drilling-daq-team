@@ -11,9 +11,15 @@ Outputs: .tools/arduino/build/orbital_daq_logger-<variant>[-wextra] and
 (for a second checkout that borrows the toolchain read-only and must not overwrite its HEX files).
 
 Variants: default (real sensors, status polling, drill IMU on Wire1 at 833 Hz), synth, stall_synth,
-drill_spi (drill IMU on SPI at 1666 Hz, after soldering).
+drill_spi (drill IMU on SPI at 1666 Hz, after soldering), motor (default plus the motor package, limit switches
+wired), motor_nolimits (the motor package without limit switches, for a first jog on the bench) and motor_estop
+(the motor build plus the hardware E-stop sense input on pin 27, once the E-stop is wired).
+
+Runs on Windows and macOS with the toolchain tools/setup_firmware_tools.py put in .tools/arduino
+(arduino-cli.exe on Windows, arduino-cli on macOS; the same versions on both).
 
 Usage: .venv/Scripts/python.exe tools/compile_teensy_logger.py [--skip-wextra] [--variant NAME ...] [--out-root DIR]
+       (on macOS: .venv/bin/python tools/compile_teensy_logger.py ...)
 """
 import argparse
 import hashlib
@@ -21,6 +27,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,6 +44,13 @@ VARIANTS = {
     'synth': ['ORBITAL_SYNTH=1'],
     'stall_synth': ['ORBITAL_SYNTH=1', 'ORBITAL_STALL_TEST=1'],
     'drill_spi': ['ORBITAL_DRILL_IMU_SPI=1'],
+    # Motor package (firmware/orbital_daq_logger/motor_config.h). Compile only: tools/flash_teensy_logger.py does
+    # not offer them, because flashing motor outputs needs a separate approval (team rule 2026-11-15 item 7).
+    'motor': ['ORBITAL_MOTOR=1'],
+    'motor_nolimits': ['ORBITAL_MOTOR=1', 'ORBITAL_MOTOR_LIMITS=0'],
+    # The motor build plus the E-stop sense input on pin 27 (stage M0 E-stop fitted: NC contact to GND, HIGH =
+    # pressed or broken wire). Build this one only once the E-stop is wired: without it pin 27 reads as pressed.
+    'motor_estop': ['ORBITAL_MOTOR=1', 'ORBITAL_MOTOR_ESTOP=1'],
 }
 WARNING_RE = re.compile(r'^(?P<path>.*?):(?P<line>\d+):(?:(?P<col>\d+):)?\s*warning:\s*(?P<msg>.*)$')
 RAM1_BYTES = 512 * 1024
@@ -67,9 +81,14 @@ def _rel_text(text):
     return text
 
 
+def cli_name(platform=None):
+    """The arduino-cli executable's file name: arduino-cli.exe on Windows, arduino-cli on macOS."""
+    return 'arduino-cli.exe' if (platform or sys.platform) == 'win32' else 'arduino-cli'
+
+
 def toolchain(out_root=None):
     receipt = json.loads((TOOLS / 'toolchain-receipt.json').read_text(encoding='utf-8'))
-    exe = TOOLS / 'cli' / 'arduino-cli.exe'
+    exe = TOOLS / 'cli' / cli_name()
     assert sha256(exe) == receipt['cli_executable_sha256'], 'arduino-cli hash does not match the receipt'
     config = TOOLS / 'arduino-cli.yaml'
     settings = json.loads(config.read_text(encoding='utf-8'))

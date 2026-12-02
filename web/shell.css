@@ -54,6 +54,22 @@ body { margin:0; overflow:hidden; background:var(--bg); color:var(--ink); font:1
 .settings-note:empty { display:none; }
 .settings-body button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 
+/* Motor builds only: the STOP bar under the top bar, on every tab. Red is used nowhere else at this size. */
+.motor-bar {
+  position:fixed; top:var(--bar-height); left:0; right:0; z-index:11; height:var(--motor-bar-height, 56px);
+  display:flex; align-items:center; gap:16px; padding:0 16px; background:var(--panel); border-bottom:var(--panel-border);
+}
+.motor-stop {
+  display:flex; align-items:center; gap:12px; height:44px; padding:0 32px; background:#b3261e; color:#fff;
+  border:2px solid #ff6b5a; border-radius:10px; font:600 18px var(--font-display); cursor:pointer;
+}
+.motor-stop span { font:400 12px var(--font-mono); opacity:.85; }
+.motor-stop:hover { background:#c62f26; }
+.motor-stop:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+.motor-bar-state { font:12px var(--font-mono); color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.motor-bar-state.latched { color:var(--danger); }
+body.motor-active .frames { top:calc(var(--bar-height) + 56px); }
+
 /* Warning banner under the bar (for example when the local server stopped) */
 .shell-notice {
   position:fixed; top:var(--bar-height); left:0; right:0; z-index:9; padding:10px 16px;

@@ -2,28 +2,38 @@
 
 I built this data-acquisition system for a drilling experiment in reduced gravity. A Teensy 4.1 logger records IMUs, load cells and a power sensor to its microSD card; a Python server and desktop app (Orbital DAQ) handle live viewing and review; command-line tools cover bench checks and calibration. I wrote it as a general DAQ, and the drilling rig is its first user. This README is for the team members who wire, check and calibrate the bench kit. It is not flight-qualified hardware, and it has not yet been validated for a full drilling test. Why it is built this way: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
+The team shares one bench kit, with one person on it at a time.
+
 ## Status
 
-What has run on the real Teensy 4.1, and what has only run in software (SYNTHETIC data, tests and the rehearsal) so far. Status as of 2026-11-27.
+What has run on the real Teensy 4.1, and what has only run in software (SYNTHETIC data, tests and the rehearsal) so far. Status as of 2026-12-02.
 
 | Proven on the real board | Not yet proven |
 |---|---|
-| Logger firmware 0.4.1: 64-bit microsecond clock, binary microSD logging, USB live stream at 50 Hz with a CRC on every line. Zero-loss microSD logging shown with the SYNTH build (made-up data, no sensors): 43.7 min, 7,725,035 records, 2026-11-22 | NAU7802 load-cell ADCs and the load cells |
+| Logger firmware 0.4.1: 64-bit microsecond clock, binary microSD logging, USB live stream at 50 Hz with a CRC on every line. Zero-loss microSD logging shown with the SYNTH build (made-up data, no sensors): 43.7 min, 7,725,035 records, 2026-11-22 | Load-cell calibration on real data (the dead-weight tools are tested on SYNTHETIC data only) |
 | One ISM330DHCX board on Wire (frame IMU position), no solder: stage-b PASS on sessions S00006 to S00008, measured rate within 0.01% of the rate the chip's own clock trim predicts | The second ISM330DHCX board (never tested), and both IMU boards at the same time |
-| The same ISM330DHCX board moved to Wire1 (drill IMU position) with the real-sensor default build: stage-d PASS on session S00013 (2026-11-22): 153,356 blocks clean, no counter gaps, 889.50 Hz measured vs 889.63 Hz predicted by the chip's trim (+45, the same chip as on Wire) | IMU and load-cell calibration on real data (the tools are tested on SYNTHETIC data only) |
-| Sensor auto-detect at power-up and the `DAQCONFIG.TXT` sensor layout file on the card | ACS37800 power sensor and the RPM/Hall input |
-| PC card commands: list sessions, download a session (about 11 MB/s, byte-identical to the card), send `DAQCONFIG.TXT` | The live IMU orientation view with the board moving (built and checked on recorded data only) |
-| The desktop app and the PASS/FAIL bring-up checks | Soldered parts: data-ready pins, drill IMU on SPI at 1,666 Hz |
-| | Motor control, drilling sequence and E-stop (not built; need a separate approval) |
-| | A full test run with every sensor and calibrated plots |
+| The same ISM330DHCX board moved to Wire1 (drill IMU position) with the real-sensor default build: stage-d PASS on session S00013 (2026-11-22): 153,356 blocks clean, no counter gaps, 889.50 Hz measured vs 889.63 Hz predicted by the chip's trim (+45, the same chip as on Wire) | IMU calibration on real data |
+| Both NAU7802 load-cell ADCs with the two A-ST01 50 kg load cells: stage-c PASS on session S00026 (2026-12-02, on a Mac): rates within 0.4% of 320 Hz, no loss, noise about 0.04 N RMS, both cells respond to a push | ACS37800 power sensor and the RPM/Hall input |
+| Sensor auto-detect at power-up and the `DAQCONFIG.TXT` sensor layout file on the card | The live IMU orientation view with the board moving (built and checked on recorded data only) |
+| PC card commands: list sessions, download a session (about 11 MB/s, byte-identical to the card), send `DAQCONFIG.TXT` | Soldered parts: data-ready pins, drill IMU on SPI at 1,666 Hz |
+| Compiling and flashing from Windows, and from a Mac (first flash on a real Mac 2026-12-02, `FLASH: PASS`) | The motor package (feed stepper and drill): built and run in simulation only, never on hardware. The hardware E-stop is not built |
+| The desktop app and the PASS/FAIL bring-up checks | A full test run with every sensor and calibrated plots |
 
-Bring-up on the board so far: stage A (bare Teensy and SD card) passed, one ISM330DHCX board passed the stage B check on Wire and, moved to Wire1, the stage D check. The second IMU board and both IMUs together are untested. Stages C and E have not run on the board. The stages are described in [docs/HARDWARE_BRINGUP.md](docs/HARDWARE_BRINGUP.md).
+Bring-up on the board so far: stage A (bare Teensy and SD card) passed, one ISM330DHCX board passed the stage B check on Wire and, moved to Wire1, the stage D check, and stage C (both load cells) passed on 2026-12-02. The second IMU board and both IMUs together are untested, and stage E has not run on the board. The stages are described in [docs/HARDWARE_BRINGUP.md](docs/HARDWARE_BRINGUP.md); the step-by-step bench procedures are in [docs/LAB_WALKTHROUGH.md](docs/LAB_WALKTHROUGH.md).
+
+## Lab walkthroughs
+
+[docs/LAB_WALKTHROUGH.md](docs/LAB_WALKTHROUGH.md) holds numbered, Windows-and-Mac procedures for the bench, each with the wiring, the app clicks, the commands, what PASS looks like and what to write down:
+
+1. [Stage C, both load cells](docs/LAB_WALKTHROUGH.md#walkthrough-1-stage-c-both-load-cells), exactly as it passed on 2026-12-02, with that night's numbers as the reference.
+2. [Dead-weight calibration of both cells](docs/LAB_WALKTHROUGH.md#walkthrough-2-dead-weight-calibration-of-both-cells), with a check against a known mass.
+3. [Motors](docs/LAB_WALKTHROUGH.md#walkthrough-3-motors-simulation-then-stages-m0-to-m4): simulation first, then stages M0 (power, E-stop, creep check) to M4 (drill in free air).
 
 ## Quick start (Windows)
 
 1. Install **Python 3.13, 64-bit** from <https://www.python.org/downloads/> (the Windows installer; the default options are fine and include the `py` launcher).
 2. Install **Git for Windows** from <https://git-scm.com/download/win> (default options are fine).
-3. Clone the repository into a **short folder path, 56 characters or fewer**. The repository is private: the URL and your access come from the team.
+3. Clone the repository into a **short folder path, 56 characters or fewer**. The team copy of the repository is public on GitHub; the URL and write access come from the team.
 
    ```powershell
    git clone <repository URL> C:\dev\microgravity-drilling-daq
@@ -45,7 +55,7 @@ Then work through [docs/BENCH_GUIDE.md](docs/BENCH_GUIDE.md) before touching the
 
 ## On a Mac
 
-The host software (sensor checks, live view, review, session downloads and the calibration tools) also runs on macOS, on Apple silicon or Intel. Compiling and flashing the Teensy stay on Windows for now: the pinned firmware toolchain is the Windows build, so flash on a Windows PC and then use the Mac for everything else.
+Everything also runs on macOS, on Apple silicon or Intel: the host software (sensor checks, live view, review, session downloads and the calibration tools) and compiling and flashing the Teensy, with the macOS builds of the same pinned firmware toolchain (arduino-cli 1.5.1, Teensy core 1.62.0) and the same two safety questions before a flash. Verified on a real Mac (Apple silicon) on 2026-12-02: setup with the firmware tools, the first compile and flash (`FLASH: PASS`), and Stage C on both load cells.
 
 1. Install **Python 3.13** from <https://www.python.org/downloads/> (the macOS 64-bit universal2 installer; the default options are fine). Setup looks for exactly this one, at `/Library/Frameworks/Python.framework/Versions/3.13/bin/python3`, before any `python3.13` on the PATH, so an older `python3` from Apple, Homebrew or conda does not get in the way.
 2. Clone the repository anywhere (`git` comes with the Xcode Command Line Tools; macOS offers to install them the first time you type `git`). The folder length limit is a Windows compiler limit and does not apply here.
@@ -54,12 +64,29 @@ The host software (sensor checks, live view, review, session downloads and the c
    git clone <repository URL> ~/dev/microgravity-drilling-daq
    ```
 
-3. Double-click **`Setup.command`** in that folder (or run `./Setup.command` in Terminal from the folder). It creates `.venv`, installs the pinned, hash-checked packages from `requirements-lock-macos.txt` (pyserial and the desktop window, pywebview with its Cocoa/WebKit bridge), says once that the firmware tools are Windows-only, and ends with the doctor. The last line should be `DOCTOR: PASS (n checks)`; on a Mac the `arduino-cli`, `teensy core` and `folder path` lines are INFO. Running it again changes nothing.
+3. Double-click **`Setup.command`** in that folder (or run `./Setup.command` in Terminal from the folder). It creates `.venv`, installs the pinned, hash-checked packages from `requirements-lock-macos.txt` (pyserial and the desktop window, pywebview with its Cocoa/WebKit bridge), asks whether to set up the firmware tools (as `Setup.cmd` does: about 100 MB download and 1 GB in `.tools/arduino`; answer yes if this Mac will compile or flash the Teensy), and ends with the doctor. The last line should be `DOCTOR: PASS (n checks)`; `folder path` is INFO on a Mac, and `arduino-cli` and `teensy core` are PASS with the firmware tools or INFO without them. Running it again changes nothing.
 4. Open the app: double-click **`Launch DAQ.command`**. A Terminal window opens with the app's log, then the "Orbital DAQ" window with the same four tabs. Closing the app window stops everything. If the native window cannot start, the app opens in the default browser instead.
 
 If macOS refuses to open a `.command` file ("cannot be opened because it is from an unidentified developer"), the folder was downloaded through a browser rather than cloned, and macOS marked it as quarantined. Either right-click the file, choose **Open** and confirm once, or clear the mark for the whole folder in Terminal: `xattr -dr com.apple.quarantine <project folder>` (it removes only that download mark). A clone made with `git` is not marked.
 
 On a Mac the commands below use `.venv/bin/python` instead of `.venv\Scripts\python.exe`, forward slashes in paths, and the Teensy's port is `/dev/cu.usbmodem...` instead of `COM4` (`ports` prints the exact name; each USB serial device also appears as `/dev/tty.usbmodem...`, which the tools ignore). For example: `.venv/bin/python -m tools.bringup listen --port /dev/cu.usbmodem123456701 --seconds 20`.
+
+### Compiling and flashing on a Mac
+
+In Terminal, from the project folder:
+
+```sh
+./Setup.command --firmware                                         # or: .venv/bin/python tools/setup_firmware_tools.py
+.venv/bin/python tools/compile_teensy_logger.py --variant default --skip-wextra
+.venv/bin/python tools/flash_teensy_logger.py --variant default    # prints the plan only
+.venv/bin/python tools/flash_teensy_logger.py --variant default --i-have-the-board
+```
+
+The first flash on a real Mac (2026-12-02) was `.venv/bin/python tools/flash_teensy_logger.py --variant default --rebuild --i-have-the-board`, answers `yes` then `no`, and it ended `FLASH: PASS`; the Teensy Loader app opens and programs the board. A HEX built on the Mac has a different SHA-256 from the one built on Windows, so compare hashes only with the computer that built the file.
+
+If `./Setup.command --firmware` stops with `SSL: CERTIFICATE_VERIFY_FAILED` (python.org's Python has no certificates of its own until its "Install Certificates.command" runs), setup retries once with the certificates macOS ships in `/etc/ssl/cert.pem`; the archive is still refused unless its SHA-256 matches the pin. If it still fails it prints a `Firmware tools: FAIL:` line with the fix. What worked on 2026-12-02: `SSL_CERT_FILE=/etc/ssl/cert.pem ./Setup.command --firmware`.
+
+Setup downloads the macOS arduino-cli archive (ARM64 on Apple silicon, 64bit on Intel) from the official GitHub release and refuses it unless its SHA-256 matches the pin, then lets arduino-cli install Teensy core 1.62.0 from PJRC's index, which checks every archive's checksum. It reports which CPU types the Teensy loader tools contain; on Apple silicon, tools built only for Intel run through Rosetta 2 (setup and the doctor say if Rosetta is missing). The flash script asks the same two questions as on Windows (USB cable the only power source: `yes`; any motor driver connected: `no`) and then runs the Teensy core's own uploader, which opens the Teensy Loader app. A HEX built elsewhere can be flashed with `--hex <file> [--hex-sha256 <hash>]` instead of `--variant`.
 
 ## How it works
 
@@ -82,12 +109,12 @@ flowchart TD
 
 - The microSD card is the record of truth. The Teensy logs raw sensor counts from power-up to power-off in a block format with a CRC on every 512-byte block and syncs the file once a second, so a power cut loses at most about the last second ([docs/LOG_FORMAT.md](docs/LOG_FORMAT.md)).
 - The USB stream is a live view only. It sends the latest raw sample of each sensor 50 times a second as one line of JSON with a CRC-32; the PC rejects any line whose CRC does not match ([docs/USB_PROTOCOL.md](docs/USB_PROTOCOL.md)). If the PC disconnects, logging continues.
-- The PC never sends motor, flash or delete commands over USB. The only commands the logger accepts are a short allowlist: list sessions, download a session, send `DAQCONFIG.TXT` (applied at the next power-up).
+- The PC never sends flash or delete commands over USB, and no command stops or pauses logging. The logger accepts a short allowlist: list sessions, download a session, send `DAQCONFIG.TXT` (applied at the next power-up). Only the motor builds also accept the motor commands of the Drill tab ([Motor package](#motor-package)).
 - Calibration is never applied on the Teensy. Conversion from counts to physical units happens on the PC from calibration files, so a better calibration later only means re-running the tool ([docs/CALIBRATION.md](docs/CALIBRATION.md)).
 
 ## Firmware builds
 
-The logger firmware comes in four builds of the same source. Flash with `.venv\Scripts\python.exe tools\flash_teensy_logger.py --variant <build>` (on its own it only prints the plan). The full table, with what each build proves and whether it has run on the board, is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md#firmware-builds).
+The logger firmware comes in seven builds of the same source. Flash the first four with `.venv\Scripts\python.exe tools\flash_teensy_logger.py --variant <build>` (on its own it only prints the plan). The full table, with what each build proves and whether it has run on the board, is in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md#firmware-builds).
 
 | Build | Purpose | When to use it |
 |---|---|---|
@@ -95,18 +122,32 @@ The logger firmware comes in four builds of the same source. Flash with `.venv\S
 | `synth` | generated SYNTHETIC data through the real logging path, no sensors | stage A: bare Teensy and SD card |
 | `stall_synth` | `synth` plus a deliberate 250 ms SD pause every 10 s | the stage A stall test |
 | `drill_spi` | drill IMU on SPI at 1,666 Hz | only after the drill IMU board is soldered |
+| `motor` | `default` plus the motor package (feed stepper and drill), both limit switches wired | motor stages M1 to M4, with the team go-ahead for each |
+| `motor_nolimits` | the motor package without limit switches (soft limits only, no homing) | a first feed jog before the switches are mounted |
+| `motor_estop` | `motor` plus the hardware E-stop sense input on pin 27 | once the E-stop is built and wired |
 
-`listen` shows which build is running: its `Hello` line gives the firmware version and `provenance LIVE` (real sensors) or `SYNTHETIC`.
+The flash tool does not list the three motor builds on purpose: compile one with `tools\compile_teensy_logger.py --variant <build>` and flash its HEX with `--hex <file> --hex-sha256 <hash>`, as [the motor walkthrough](docs/LAB_WALKTHROUGH.md#flash-the-motor-build) shows. None of them has run on hardware yet.
+
+`listen` shows which build is running: its `Hello` line gives the firmware version (`0.5.0-motor` for the motor builds) and `provenance LIVE` (real sensors) or `SYNTHETIC`.
+
+## Motor package
+
+The motor builds let the Teensy drive the vertical feed (a CL57T closed-loop stepper driver on an SFU1605 ball screw) and the drill (a BLD-510B brushless driver) from the app's **Drill** tab, while it keeps logging every sensor. The run sequence (home, approach, feed, dwell, retract) runs on the Teensy; the app sends checked parameters, and the Teensy refuses anything above the ceilings compiled into `firmware/orbital_daq_logger/motor_config.h`.
+
+- **Simulation first.** Start the app with a simulated rig and learn the controls before any hardware: `$env:ORBITAL_SIM_MOTOR = '1'; .venv\Scripts\python.exe tools\app\orbital_daq_app.py` (Mac: `ORBITAL_SIM_MOTOR=1 .venv/bin/python tools/app/orbital_daq_app.py`), then Connect tab, port `SIM-MOTOR`. Everything there is SYNTHETIC.
+- **STOP** is the red bar on every tab (click, Space or Esc). It latches STOPPED with the drill off and the feed driver still holding, because the vertical carriage would slide down if the feed driver lost power. Losing the PC (every app window closed, a pulled cable) stops the motors within about 4 s at most.
+- **Not proven:** the motor firmware has never run on hardware, and the hardware E-stop is not built. Until it is, the hardware stop is the bench supply's output switch, with a hand on it.
+- **Each hardware stage (M0 to M4) needs a team go-ahead before it starts.** The order, wiring and checks are in [docs/LAB_WALKTHROUGH.md, walkthrough 3](docs/LAB_WALKTHROUGH.md#walkthrough-3-motors-simulation-then-stages-m0-to-m4); pins and unverified values in [docs/WIRING_BENCH.md](docs/WIRING_BENCH.md#motor-package-wiring-provisional-motor-build-only).
 
 ## Everyday tasks
 
-All commands run in PowerShell from the project folder. `COM4` and the session names are examples; `ports` prints the real COM name. On a Mac, see [On a Mac](#on-a-mac) for the equivalent spelling (Terminal, `.venv/bin/python`, `/dev/cu.usbmodem...`); the flash command is Windows-only.
+All commands run in PowerShell from the project folder. `COM4` and the session names are examples; `ports` prints the real COM name. On a Mac, see [On a Mac](#on-a-mac) for the equivalent spelling (Terminal, `.venv/bin/python`, `/dev/cu.usbmodem...`), including the flash command.
 
 | Task | Command | Details |
 |---|---|---|
 | Check this computer | `.venv\Scripts\python.exe -m tools.doctor` | [READING_THE_CHECKS](docs/READING_THE_CHECKS.md#0-is-this-computer-set-up-setupcmd-and-the-doctor) |
 | Run the software tests | `.venv\Scripts\python.exe -m unittest discover -s tests` | about 3 minutes |
-| Rehearse the whole pipeline on SYNTHETIC data | `.venv\Scripts\python.exe tools\rehearse.py` | ends `REHEARSAL: PASS (16/16 steps passed)` |
+| Rehearse the whole pipeline on SYNTHETIC data | `.venv\Scripts\python.exe tools\rehearse.py` | ends `REHEARSAL: PASS (17/17 steps passed)` |
 | Find the Teensy (never opens a port) | `.venv\Scripts\python.exe -m tools.bringup ports` | [BENCH_GUIDE](docs/BENCH_GUIDE.md#running-a-check) |
 | Check the live stream for 20 s | `.venv\Scripts\python.exe -m tools.bringup listen --port COM4 --seconds 20` | [READING_THE_CHECKS](docs/READING_THE_CHECKS.md#3-live-check-listen) |
 | List sessions on the card | `.venv\Scripts\python.exe -m tools.daqlink sessions --port COM4` | [BENCH_GUIDE](docs/BENCH_GUIDE.md#recording-and-downloading-a-session) |
@@ -117,6 +158,7 @@ All commands run in PowerShell from the project folder. `COM4` and the session n
 | Calibrate a load cell | `.venv\Scripts\python.exe -m tools.daqcal.loadcell <table.csv> --channel axial_adc --session <session folder> --out axial.json` | [BENCH_GUIDE](docs/BENCH_GUIDE.md#wiring-and-calibrating-a-load-cell) |
 | Apply calibrations to a session | `.venv\Scripts\python.exe -m tools.daqcal.apply <session folder> --cal axial.json --out <folder>` | [CALIBRATION](docs/CALIBRATION.md) |
 | Show the flash plan (flashes nothing) | `.venv\Scripts\python.exe tools\flash_teensy_logger.py --variant default` | [HARDWARE_BRINGUP](docs/HARDWARE_BRINGUP.md#approval-scope-for-flashing) |
+| Try the motor controls on a simulated rig | `$env:ORBITAL_SIM_MOTOR = '1'; .venv\Scripts\python.exe tools\app\orbital_daq_app.py` | [LAB_WALKTHROUGH](docs/LAB_WALKTHROUGH.md#step-0-try-everything-in-simulation-first) |
 
 Close the app's USB connection before running `listen` or `tools.daqlink` from PowerShell: only one program can hold the Teensy's port. The app's Checks tab and its "Card on the Teensy" section reuse the app's own connection instead.
 
@@ -166,6 +208,7 @@ None of these are inside the repository, so test data never ends up in Git; neve
 |---|---|
 | [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | read this first: what the system is, what each firmware build does, and why it is built this way |
 | [docs/BENCH_GUIDE.md](docs/BENCH_GUIDE.md) | the practical bench manual: kit, plugging in, checks, downloads, load-cell calibration, what to do on FAIL |
+| [docs/LAB_WALKTHROUGH.md](docs/LAB_WALKTHROUGH.md) | numbered bench procedures for Windows and Mac: Stage C load cells, dead-weight calibration, motors M0 to M4 |
 | [docs/HARDWARE_BRINGUP.md](docs/HARDWARE_BRINGUP.md) | the step-by-step runbook for bring-up stages A to E |
 | [docs/WIRING_BENCH.md](docs/WIRING_BENCH.md) | pin tables, bus layout and the bus-load budget |
 | [docs/READING_THE_CHECKS.md](docs/READING_THE_CHECKS.md) | every check line explained, with healthy values |
@@ -206,7 +249,7 @@ None of these are inside the repository, so test data never ends up in Git; neve
 
 1. Unplug USB before touching any wire. The Teensy is powered only by USB on the bench.
 2. 3.3 V only: power sensor boards from a Teensy 3.3V pin, never from VIN or 5V. Teensy 4.1 pins are not 5 V tolerant.
-3. Flash firmware only on USB power with no motor driver connected (team rule, 2026-11-15). Motor, step, direction and enable outputs are out of scope until a separate approval.
+3. Flash firmware only on USB power with no motor driver connected (team rule, 2026-11-15). Flashing a motor build and each motor stage (M0 to M4) need a team go-ahead first; until the hardware E-stop is built, keep a hand on the bench supply's output switch whenever it is on.
 4. Nothing on the ACS37800 high-current terminals, and no mains or high-energy circuits.
 5. One stage at a time, and one person on the kit at a time.
 6. Keep the server local: it listens only on 127.0.0.1 and has no login, so never expose it to a network.

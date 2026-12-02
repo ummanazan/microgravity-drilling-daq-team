@@ -27,7 +27,8 @@ COLORS=['#71dfd0','#6eb6ff','#ffba6b','#a9a1ff']
 U64=2**64
 CHANNEL_PROVENANCE={'REAL','SYNTHETIC','ABSENT'}
 # Event codes mirror firmware/orbital_daq_logger/log_format.h (EventCode). Read-only copy.
-EVENT_CODES={1:'BOOT',2:'MARK',3:'STOP',4:'HALL_EDGE',5:'SYNC_LED',6:'SD_ERROR',7:'CLOSE'}
+EVENT_CODES={1:'BOOT',2:'MARK',3:'STOP',4:'HALL_EDGE',5:'SYNC_LED',6:'SD_ERROR',7:'CLOSE',
+             8:'MOTOR_STATE',9:'MOTOR_POS',10:'MOTOR_RATE',11:'MOTOR_CMD',12:'MOTOR_PARAM'}   # 8 to 12: motor builds
 EVENT_NAMES={name:code for code,name in EVENT_CODES.items()}
 TIMELINE_EVENTS={'MARK','STOP','CLOSE','BOOT','SD_ERROR'}
 

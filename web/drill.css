@@ -1,0 +1,37 @@
+/* Drill tab (motor builds only). Base controls and panels come from connections.css and theme.css; this adds the
+   state strip, the two columns, the parameter grid and the STOP button (also used by the shell's STOP bar). */
+.drill-workspace { padding:20px 28px; max-width:1800px; }
+.drill-unavailable { padding:20px 28px; }
+#drillError { padding:12px 28px; background:#512b26; color:#ffd0c5; }
+
+.drill-state { display:grid; grid-template-columns:minmax(200px, 280px) minmax(0, 1fr); gap:24px; align-items:start; }
+.state-main strong { display:block; font:500 32px/1.2 var(--font-display); color:var(--ink); }
+.state-main strong[data-state=STOPPED], .state-main strong[data-state=FAULT] { color:var(--danger); }
+.state-main strong[data-state=IDLE] { color:var(--muted); }
+.state-main .reason { display:block; color:var(--danger); font:13px var(--font-mono); min-height:20px; }
+.synthetic-tag { display:inline-block; margin-top:8px; padding:2px 8px; border:1px solid var(--warn); border-radius:4px; color:var(--warn); font:11px var(--font-mono); }
+.state-facts { display:grid; grid-template-columns:max-content minmax(0, 1fr); gap:4px 16px; margin:0; font-size:12px; }
+.state-facts dt { color:var(--muted); }
+.state-facts dd { margin:0; font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+
+.drill-columns { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.4fr); gap:20px; }
+.jog-row { display:grid; grid-template-columns:max-content minmax(0, 1fr) max-content minmax(0, 1fr); gap:8px; align-items:center; }
+.jog-row label { margin:0; }
+.param-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:4px 16px; }
+.param label { margin:8px 0 4px; }
+.param input[type=checkbox] { min-height:auto; }
+.command-log { margin:0; padding-left:20px; font:12px var(--font-mono); }
+.command-log .refused { color:var(--warn); }
+
+/* STOP: the one strong colour on the screen. No confirmation; Space or Esc does the same. */
+.stop-button {
+  display:flex; align-items:center; justify-content:center; gap:12px; width:100%; min-height:56px; margin:0 0 16px;
+  background:#b3261e; color:#fff; border:2px solid #ff6b5a; border-radius:10px; font:600 20px var(--font-display); cursor:pointer;
+}
+.stop-button span { font:400 12px var(--font-mono); opacity:.85; }
+.stop-button:hover { background:#c62f26; }
+.stop-button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+
+@media (max-width: 900px) {
+  .drill-state, .drill-columns { grid-template-columns:minmax(0, 1fr); }
+}

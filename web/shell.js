@@ -24,6 +24,8 @@
     // still asks the user for permission the first time.
     live: {src: '/mission?embed=1&view=live', title: 'Live: the current stream', allow: 'camera'},
     review: {src: '/mission?embed=1&view=review', title: 'Review: recorded runs'},
+    // Motor builds only: the tab link is shown while the connected Teensy reports a motor build.
+    drill: {src: '/drill?embed=1', title: 'Drill: feed and drill motors (motor build)'},
   };
   const DEFAULT_TAB = 'connect';
   const frames = {};            // tab name -> <iframe>, filled lazily
@@ -112,6 +114,8 @@
     if (message.type === 'orbital:navigate' && TABS[message.tab]) {
       if (message.run && /^[a-f0-9]{32}$/.test(message.run)) openRun(message.run);
       else location.hash = message.tab;
+    } else if (message.type === 'orbital:motor-key' && ['Escape', ' '].includes(message.key)) {
+      motorKey(message.key, message.typing === true);
     } else if (message.type === 'orbital:provenance' && Array.isArray(message.sources)) {
       frameSources[tab] = message.sources.map(String);
       renderProvenance();
@@ -163,6 +167,63 @@
     q('provenanceBadge').hidden = !sources.length;
     q('provenanceBadge').textContent = 'SYNTHETIC: ' + sources.join(' + ');
   }
+  // ---- Motor package (motor builds only). The STOP bar shows on every tab while the connected Teensy reports a
+  // motor build. Click, Space or Esc sends STOP at once. While the bar is shown, Space never presses a focused
+  // button (it means STOP); inside a number or text field only Esc stops. Pages inside the frames forward the
+  // same keys (embed.js), because key presses in a frame do not reach this document.
+  shell.motor = null;
+  function motorActive() { return Boolean(shell.motor && shell.motor.available); }
+  async function motorStop() {
+    try {
+      const response = await fetch('/api/motor/stop', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'failed (' + response.status + ')');
+      shell.lastStop = result;
+    } catch (error) {
+      shell.errors.push('STOP: ' + (error.message || error));
+      shell.stopError = {text: 'STOP NOT SENT: ' + (error.message || error) + '. Use the lab supply switch.', at: Date.now()};
+    }
+    pollMotor();
+  }
+  function isTyping(target) {
+    return Boolean(target && target.closest && target.closest('input[type=number], input[type=text], textarea, select'));
+  }
+  function motorKey(key, typing) {
+    if (!motorActive()) return false;
+    if (key === 'Escape' || (key === ' ' && !typing)) { motorStop(); return true; }
+    return false;
+  }
+  document.addEventListener('keydown', event => {
+    if ((event.key === 'Escape' || event.key === ' ') && motorKey(event.key, isTyping(event.target))) event.preventDefault();
+  }, true);
+  q('motorStop').onclick = motorStop;
+  function renderMotor() {
+    const active = motorActive();
+    q('motorBar').hidden = !active;
+    document.body.classList.toggle('motor-active', active);
+    q('tab-drill').hidden = !active;
+    for (const tab of Object.keys(frames)) postTo(tab, {type: 'orbital:motor', active});
+    if (!active) return;
+    if (shell.stopError && Date.now() - shell.stopError.at < 10000) {   // a failed STOP stays on screen for 10 s
+      q('motorBarState').textContent = shell.stopError.text;
+      q('motorBarState').classList.add('latched');
+      return;
+    }
+    const t = shell.motor.telemetry;
+    if (!t) return;
+    const latched = t.state === 'STOPPED' || t.state === 'FAULT';
+    q('motorBarState').classList.toggle('latched', latched);
+    q('motorBarState').textContent = `MOTOR ${t.state}${t.reason !== 'none' ? ' (' + t.reason.replaceAll('_', ' ') + ')' : ''}` +
+      ` / ${(t.pos_um / 1000).toFixed(3)} mm / drill ${t.drill ? 'ON' : 'off'}${shell.motor.synthetic ? ' / SYNTHETIC' : ''}`;
+  }
+  let motorPolling = false;
+  async function pollMotor() {
+    if (motorPolling) return;
+    motorPolling = true;
+    try { shell.motor = await getJSON('/api/motor/state'); } catch { shell.motor = null; }
+    finally { motorPolling = false; renderMotor(); }
+  }
+
   let polling = false;
   async function poll() {
     if (polling) return;
@@ -239,6 +300,10 @@
   applySettings();
   showTab(tabFromHash() || DEFAULT_TAB);
   poll(); setInterval(poll, 1000);
+  pollMotor(); setInterval(pollMotor, 500);
+  // Page heartbeat for the motor package: the server only sends the Teensy its heartbeat while a window with
+  // the STOP bar is open (motor-heartbeat-worker.js; a Worker keeps its timer in a minimized window).
+  try { new Worker('/motor-heartbeat-worker.js'); } catch (error) { shell.errors.push('Motor heartbeat worker unavailable: ' + error); }
   showAppInfo();
   // The desktop app opens this page as /?window=<32 hex>, a per-launch window id. The worker repeats it in
   // every heartbeat so the app can ignore this window's beats once it has closed it (on a Mac the page

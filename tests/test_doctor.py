@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -28,13 +29,14 @@ PINS = parse_lock(setup.LOCK.read_text(encoding='utf-8'))
 
 
 class AsOnWindows:
-    """Mixin: run the firmware-toolchain and folder-path checks as on Windows, the only system the pinned
-    toolchain runs on, so these tests check the same logic on every machine."""
+    """Mixin: run the firmware-toolchain and folder-path checks as on Windows (the Windows pins and the
+    folder-length limit), so these tests check the same logic on every machine."""
 
     def setUp(self):
-        patcher = mock.patch.object(setup, 'firmware_supported', return_value=True)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for patcher in (mock.patch.object(setup, 'firmware_supported', return_value=True),
+                        mock.patch.object(firmware, 'HOST', 'windows-x64')):
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
 
 def probe(version=(3, 13, 9), packages=None, ports=(), ports_error=None):
@@ -224,17 +226,15 @@ class FirmwareTests(AsOnWindows, unittest.TestCase):
         self.assertEqual([r.status for r in rows], ['INFO', 'INFO'])
         self.assertIn('Setup.cmd --firmware', rows[0].detail)
 
-    def test_mac_reports_firmware_as_windows_only(self):
-        long = Path('/' + 'x' * firmware.MAX_ROOT_CHARS)
+    def test_linux_reports_firmware_as_windows_and_macos_only(self):
         with tempfile.TemporaryDirectory() as folder, \
-                mock.patch.object(setup, 'firmware_supported', side_effect=lambda p=None: p == 'win32'):
-            tools = self.tools(folder)                          # even a toolchain folder is not used on a Mac
-            rows = doctor.check_firmware(tools, run=None, platform='darwin')
-            row = doctor.check_folder_path(long, tools, platform='darwin')
+                mock.patch.object(setup, 'firmware_supported', side_effect=lambda p=None: p in ('win32', 'darwin')):
+            tools = self.tools(folder)                          # even a toolchain folder is not used there
+            rows = doctor.check_firmware(tools, run=None, platform='linux')
+            row = doctor.check_folder_path(Path('/' + 'x' * 80), tools, platform='linux')
         self.assertEqual([r.status for r in rows], ['INFO', 'INFO'])
-        self.assertIn('Windows only for now', rows[0].detail)
+        self.assertIn('Windows and macOS only', rows[0].detail)
         self.assertEqual(row.status, 'INFO')
-        self.assertIn('only matters for compiling firmware on Windows', row.detail)
 
     def test_pinned_toolchain_passes(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -272,6 +272,104 @@ class FirmwareTests(AsOnWindows, unittest.TestCase):
             row = doctor.check_firmware(tools, mock.Mock(return_value=done('1.5.1')))[1]
         self.assertEqual(row.status, 'FAIL')
         self.assertIn('compiler', row.detail)
+
+
+class MacFirmwareTests(unittest.TestCase):
+    """The macOS toolchain (Apple silicon unless a test says otherwise): PASS or FAIL like on Windows, with the
+    arduino-cli executable checked against the member of its pinned tar.gz. Every command is faked."""
+    HOST = 'macos-arm64'
+
+    def setUp(self):
+        patcher = mock.patch.object(firmware, 'HOST', self.HOST)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def tools(self, folder, archive=True, exe=b'mac-cli', core=True):
+        tools = Path(folder) / 'arduino'
+        paths = firmware.layout(tools, self.HOST)
+        tools.mkdir(parents=True)
+        payload = Path(folder) / 'arduino-cli'
+        payload.write_bytes(b'mac-cli')
+        if archive:
+            with tarfile.open(paths['archive'], 'w:gz') as bundle:
+                bundle.add(payload, arcname='arduino-cli')
+        if exe is not None:
+            paths['exe'].parent.mkdir(parents=True)
+            paths['exe'].write_bytes(exe)
+        paths['config'].write_text(json.dumps(firmware.settings_for(tools)))
+        if core:
+            paths['platform'].mkdir(parents=True)
+            (paths['platform'] / 'platform.txt').write_text('x')
+            gcc = paths['data'] / 'packages' / 'teensy' / 'tools' / 'teensy-compile' / '15.2.1' / 'arm' / 'bin'
+            gcc.mkdir(parents=True)
+            (gcc / 'arm-none-eabi-gcc').write_text('x')
+            loader = firmware.teensy_tools_dir(tools)
+            loader.mkdir(parents=True)
+            (loader / 'teensy_post_compile').write_text('x')
+        return tools
+
+    def pinned(self, tools):
+        """Patch the macOS archive pin to the fake archive's hash."""
+        archive = firmware.layout(tools, self.HOST)['archive']
+        build = dict(firmware.MAC_CLI_BUILDS[self.HOST], archive_sha256=firmware.sha256(archive))
+        return mock.patch.dict(firmware.MAC_CLI_BUILDS, {self.HOST: build})
+
+    @staticmethod
+    def run_for(file_says='Mach-O universal binary with 2 architectures: [x86_64] [arm64]', rosetta=0):
+        calls = []
+
+        def run(cmd, **kw):
+            calls.append(cmd)
+            if cmd[1:] == ['version']:
+                return done('arduino-cli  Version: 1.5.1 Commit: abc\n')
+            if cmd[0] == '/usr/bin/file':
+                return done(file_says + '\n')
+            if cmd[0] == '/usr/bin/arch':
+                return done(code=rosetta)
+            raise AssertionError(f'unexpected command {cmd}')
+        run.calls = calls
+        return run
+
+    def test_absent_toolchain_is_info_and_names_setup_command(self):
+        with tempfile.TemporaryDirectory() as folder:
+            rows = doctor.check_firmware(Path(folder) / 'arduino', run=None, platform='darwin')
+        self.assertEqual([r.status for r in rows], ['INFO', 'INFO'])
+        self.assertIn('Setup.command --firmware', rows[0].detail)
+
+    def test_pinned_mac_toolchain_passes_with_its_loader_architecture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools = self.tools(folder)
+            run = self.run_for()
+            with self.pinned(tools):
+                rows = doctor.check_firmware(tools, run, platform='darwin')
+            self.assertEqual([r.status for r in rows], ['PASS', 'PASS'], [vars(r) for r in rows])
+            self.assertTrue(run.calls[0][0].endswith('arduino-cli'))     # no .exe on a Mac
+            self.assertIn('loader tools: arm64 + x86_64 (native on this Mac)', rows[1].detail)
+            row = doctor.check_folder_path(Path('/Users/' + 'x' * 80), tools, platform='darwin')
+            self.assertEqual(row.status, 'INFO')                        # no folder-length limit on a Mac
+
+    def test_x86_only_loader_needs_rosetta_on_apple_silicon(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools = self.tools(folder)
+            with self.pinned(tools):
+                ok = doctor.check_firmware(tools, self.run_for('Mach-O 64-bit executable x86_64', 0), 'darwin')
+                missing = doctor.check_firmware(tools, self.run_for('Mach-O 64-bit executable x86_64', 1), 'darwin')
+        self.assertEqual(ok[1].status, 'PASS')
+        self.assertIn('Rosetta 2', ok[1].detail)
+        self.assertEqual(missing[1].status, 'FAIL')
+        self.assertIn('softwareupdate --install-rosetta', missing[1].fix)
+
+    def test_wrong_cli_and_missing_archive_fail(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools = self.tools(folder, exe=b'other')
+            with self.pinned(tools):
+                rows = doctor.check_firmware(tools, self.run_for(), 'darwin')
+            self.assertEqual(rows[0].status, 'FAIL')
+            self.assertIn('hash differs', rows[0].detail)
+            rows = doctor.check_firmware(tools, self.run_for(), 'darwin')     # archive no longer matches its pin
+            self.assertEqual(rows[0].status, 'FAIL')
+            self.assertIn('cannot verify', rows[0].detail)
+            self.assertIn('Setup.command --firmware', rows[0].fix)
 
 
 class FolderVideoUsbTests(AsOnWindows, unittest.TestCase):
@@ -339,6 +437,7 @@ class FolderVideoUsbTests(AsOnWindows, unittest.TestCase):
         self.assertTrue(doctor.summary(checks).startswith('DOCTOR: FAIL'))
 
     def test_run_checks_on_a_mac_reads_the_macos_lock_and_passes_without_firmware_tools(self):
+        # (firmware tools absent: INFO, optional, like on Windows; the folder-length limit does not apply)
         mac_pins = parse_lock(setup.lock_for('darwin').read_text(encoding='utf-8'))
         mac_probe = probe(packages=dict(mac_pins))
         with tempfile.TemporaryDirectory() as folder:
@@ -352,7 +451,7 @@ class FolderVideoUsbTests(AsOnWindows, unittest.TestCase):
                     return done('RENDERER:wkwebview\n')
                 raise AssertionError(f'unexpected command {cmd}')
             with mock.patch.object(setup, 'probe_venv', return_value=mac_probe), \
-                    mock.patch.object(setup, 'firmware_supported', side_effect=lambda p=None: p == 'win32'), \
+                    mock.patch.object(firmware, 'HOST', 'macos-arm64'), \
                     mock.patch.object(doctor, 'check_python', return_value=doctor.Check('python', 'PASS', '3.13.9')), \
                     mock.patch.object(doctor, 'check_venv', return_value=doctor.Check('.venv', 'PASS', '3.13.9')):
                 checks = doctor.run_checks(root, run, 'darwin', folder=root, source='default')
@@ -362,6 +461,7 @@ class FolderVideoUsbTests(AsOnWindows, unittest.TestCase):
         self.assertEqual(rows['window'].status, 'PASS')
         self.assertEqual((rows['arduino-cli'].status, rows['teensy core'].status, rows['folder path'].status),
                          ('INFO', 'INFO', 'INFO'))
+        self.assertIn('Setup.command --firmware', rows['arduino-cli'].detail)
         self.assertEqual(doctor.summary(checks), f'DOCTOR: PASS ({len(checks)} checks)')
 
 

@@ -7,9 +7,8 @@ Steps, each one skipped when it is already done (a second run changes nothing an
      hash-checked; nothing goes to pip's per-user cache: --no-cache-dir): requirements-lock.txt on
      Windows, requirements-lock-macos.txt on macOS;
   4. optionally set up the firmware toolchain (tools/setup_firmware_tools.py: arduino-cli 1.5.1 and
-     Teensy core 1.62.0 in .tools/arduino, about 100 MB to download, about 1 GB on disk). The pinned
-     toolchain is the Windows build, so on macOS this step is skipped: compiling and flashing the Teensy
-     stay on Windows for now;
+     Teensy core 1.62.0 in .tools/arduino, about 100 MB to download, about 1 GB on disk), on Windows
+     and on macOS (the pinned builds for each); on Linux this step is skipped;
   5. run the doctor (python -m tools.doctor) and exit with its result.
 
 Everything it creates is inside the repo folder (.venv, .tools); temporary files of pip and
@@ -272,38 +271,45 @@ def ensure_packages(probe, venv=VENV, lock=LOCK, run=subprocess.run, say=print):
     return True, probe
 
 
-FIRMWARE_ELSEWHERE = ('Firmware tools: INFO: not set up on {system}: the pinned arduino-cli 1.5.1 and Teensy core '
-                      '1.62.0 are the Windows builds, so compiling and flashing the Teensy stay on Windows for now. '
+FIRMWARE_ELSEWHERE = ('Firmware tools: INFO: not set up on {system}: arduino-cli 1.5.1 and Teensy core 1.62.0 are '
+                      'pinned for Windows and macOS only, so compile and flash the Teensy on one of those. '
                       'Everything else (checks, live view, review, session downloads, calibration tools) works here.')
 
 
 def firmware_supported(platform=sys.platform):
-    """The pinned firmware toolchain (tools/setup_firmware_tools.py) is the Windows build."""
-    return platform == 'win32'
+    """The pinned firmware toolchain (tools/setup_firmware_tools.py) has Windows and macOS builds."""
+    return platform in ('win32', 'darwin')
+
+
+def too_long_for_firmware(platform=sys.platform, root=ROOT):
+    """The Windows compiler's folder-length limit (macOS has none that matters here)."""
+    return platform == 'win32' and not firmware.root_path_ok(root)
 
 
 def want_firmware(args, stdin=None, ask=input, say=print, platform=sys.platform):
     """True/False from --firmware/--no-firmware; otherwise yes with --yes or without a console, else ask.
-    Always False (with one INFO line) where the pinned toolchain does not run (macOS, Linux)."""
+    Always False (with one INFO line) where no toolchain is pinned (Linux)."""
     if not firmware_supported(platform):
-        say(FIRMWARE_ELSEWHERE.format(system='macOS' if platform == 'darwin' else platform))
+        say(FIRMWARE_ELSEWHERE.format(system=platform))
         return False
     if args.firmware is not None:
         return args.firmware
     if firmware.status()['ready']:
         return True          # already set up: the step only confirms it, nothing is downloaded
-    if not firmware.root_path_ok():
+    name = setup_name(platform)
+    if too_long_for_firmware(platform):
         say(f'Firmware tools: skipped: this folder path is {len(str(ROOT))} characters, longer than the '
             f'{firmware.MAX_ROOT_CHARS} the Teensy compiler can handle. The app works from here; to compile or flash, '
-            'clone the project into a shorter folder and run Setup.cmd --firmware there (or move this folder there '
-            'and run Setup.cmd --recreate-venv --firmware: a .venv cannot be moved).')
+            f'clone the project into a shorter folder and run {name} --firmware there (or move this folder there '
+            f'and run {name} --recreate-venv --firmware: a .venv cannot be moved).')
         return False
     stdin = sys.stdin if stdin is None else stdin
     if args.yes or stdin is None or not stdin.isatty():
         return True
+    folder = '.tools\\arduino' if platform == 'win32' else '.tools/arduino'
     say('Firmware tools (arduino-cli 1.5.1 and Teensy core 1.62.0) are needed only to compile or flash the')
-    say('Teensy logger. They download about 100 MB and take about 1 GB in .tools\\arduino. You can add them later')
-    say('with Setup.cmd --firmware.')
+    say(f'Teensy logger. They download about 100 MB and take about 1 GB in {folder}. You can add them later')
+    say(f'with {name} --firmware.')
     answer = ask('Set them up now? [Y/n] ').strip().lower()
     return answer in ('', 'y', 'yes')
 
@@ -334,6 +340,7 @@ def main(argv=None, run=subprocess.run, say=print, ask=input, stdin=None, firmwa
             f'{PYTHON_VERSION[0]}.{PYTHON_VERSION[1]}. Install it from {PYTHON_URL} and run {SETUP} again.')
         return 2
     changes = []
+    failed = []
     status = 0
     try:
         changed, probe = ensure_venv(recreate=args.recreate_venv, run=run, say=say)
@@ -350,14 +357,22 @@ def main(argv=None, run=subprocess.run, say=print, ask=input, stdin=None, firmwa
             if (firmware_setup or firmware.setup)(cache_only=args.firmware_cache_only, say=say):
                 changes.append('firmware tools set up')
         except (firmware.SetupError, OSError, subprocess.SubprocessError) as error:
-            say(f'Firmware tools: STOPPED: {error}')
+            # One FAIL line with its fix: line, like the doctor, so "read the FAIL lines" at the end finds it.
+            say(f'Firmware tools: FAIL: {error}')
+            say(f'      fix: {firmware.fix_hint(error, SETUP)}')
+            failed.append('firmware tools')
             status = 1
-    elif firmware_supported() and (args.firmware is False or firmware.root_path_ok()):
+    elif firmware_supported() and (args.firmware is False or not too_long_for_firmware()):
         # (a too-long folder, and a system without the toolchain, already got their own explanation)
-        say('Firmware tools: skipped (run Setup.cmd --firmware to add them later)')
+        say(f'Firmware tools: skipped (run {SETUP} --firmware to add them later)')
     elapsed = time.monotonic() - started
-    say(f"Setup: {'changed: ' + ', '.join(changes) if changes else 'nothing changed (already set up)'} "
-        f'({elapsed:.0f} s)')
+    if failed:
+        done = 'changed: ' + ', '.join(changes) if changes else 'nothing else changed'
+        say(f"Setup: FAIL: {', '.join(failed)} not set up (read the FAIL line and its fix: above); {done} "
+            f'({elapsed:.0f} s)')
+    else:
+        say(f"Setup: {'changed: ' + ', '.join(changes) if changes else 'nothing changed (already set up)'} "
+            f'({elapsed:.0f} s)')
     if args.no_doctor:
         return status
     say('')

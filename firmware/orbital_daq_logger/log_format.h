@@ -65,6 +65,13 @@ enum EventCode : uint8_t {
   kEventSyncLed = 5,
   kEventSdError = 6,
   kEventClose = 7,
+  // Motor package, ORBITAL_MOTOR=1 builds only (docs/LOG_FORMAT.md, "Motor events"). The default build never
+  // writes them; every decoder reads them as ordinary event records.
+  kEventMotorState = 8,    // arg: state | reason << 8 | end reason << 16 | homed << 24 (motor_core.h tables)
+  kEventMotorPos = 9,      // arg: position in steps, int32 two's complement (down positive)
+  kEventMotorRate = 10,    // arg: commanded rate, int32 milli-steps per second (down positive)
+  kEventMotorCmd = 11,     // arg: motor op | result << 8 | accepted ? 1 << 16 : 0
+  kEventMotorParam = 12,   // arg: parameter index << 24 | value (low 24 bits)
 };
 
 // ADC status bits (AdcPayload::status)

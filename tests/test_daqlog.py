@@ -200,7 +200,10 @@ class FirmwareHeaderContractTests(unittest.TestCase):
                       'kTypeHealth': codec.TYPE_HEALTH, 'kTypeDrop': codec.TYPE_DROP}
         event_names = {'kEventBoot': codec.EVENT_BOOT, 'kEventMark': codec.EVENT_MARK, 'kEventStop': codec.EVENT_STOP,
                        'kEventHallEdge': codec.EVENT_HALL_EDGE, 'kEventSyncLed': codec.EVENT_SYNC_LED,
-                       'kEventSdError': codec.EVENT_SD_ERROR, 'kEventClose': codec.EVENT_CLOSE}
+                       'kEventSdError': codec.EVENT_SD_ERROR, 'kEventClose': codec.EVENT_CLOSE,
+                       'kEventMotorState': codec.EVENT_MOTOR_STATE, 'kEventMotorPos': codec.EVENT_MOTOR_POS,
+                       'kEventMotorRate': codec.EVENT_MOTOR_RATE, 'kEventMotorCmd': codec.EVENT_MOTOR_CMD,
+                       'kEventMotorParam': codec.EVENT_MOTOR_PARAM}
         self.assertEqual({k: v for k, v in enums.items() if k.startswith('kType')}, type_names)
         self.assertEqual({k: v for k, v in enums.items() if k.startswith('kEvent')}, event_names)
         self.assertEqual(set(event_names.values()), set(codec.EVENT_NAMES))

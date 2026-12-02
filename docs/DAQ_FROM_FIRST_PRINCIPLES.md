@@ -135,7 +135,7 @@ These let you study movement/vibration at different locations. A simple orientat
 
 A physics note: an accelerometer measures specific force, not the gravitational field independently of motion. The BOM phrase "get real gravity" is too loose. In an ideal supported stationary bench test its acceleration magnitude is approximately one g; in ideal free fall the specific-force reading approaches zero even though a gravitational field still exists. Vibration and rotation complicate interpretation. NASA also describes microgravity experiments as subject to residual accelerations/disturbances.[7] Do not treat a plotted IMU magnitude as a fully validated gravity reconstruction.
 
-### F. Two Phidgets S-type load cells, FRC4163_0 / 50 kg in this BOM
+### F. Two S-type load cells, A-ST01 / 50 kg (the BOM named Phidgets FRC4163_0)
 
 A load cell is a force-sensitive mechanical element. Under load, its strain gauges change resistance. Their bridge circuit produces a very small differential electrical signal. It does not natively send newtons over USB.
 
@@ -148,7 +148,7 @@ For the planned perpendicular force/lever arrangement, torque equals force multi
 
 **The physical load path matters:** force passing around a load cell through another support is not measured by that cell. Orientation, preload, side loads and mounting cannot be fixed by changing a plot label.
 
-This BOM specifies 50 kg cells, while other project material introduced a 10 kg/50 kg ambiguity. The installed cell identity and suitability for the expected small forces remain unresolved. Capacity is not a promise of useful resolution or accuracy at every load.
+The delivered cell is not the Phidgets part the BOM named. Its label (2026-12-01) shows an S-type "A-ST01", 50 kg, 2.0 mV/V plus or minus 0.2%, input resistance 380 plus or minus 10 ohm, output resistance 350 plus or minus 5 ohm, excitation 5 to 18 V DC, safe overload 150% of full scale; wires: excitation + red, excitation - black, signal + green, signal - white (from its label, photographed 2026-12-01). Whether the second cell is the same model is not confirmed. The NAU7802 board excites the bridge at 3.0 V, below the cell's stated 5 V minimum. That only lowers the signal: 2.0 mV/V x 3.0 V = 6 mV at full scale, inside the NAU7802 input range at gain 128 (plus or minus 0.5 x 3.0 V / 128 = 11.7 mV, calculated from the datasheet formula). Before wiring, check the bridge with a meter, cell disconnected: E+ to E- (red to black) about 380 ohm, A+ to A- (green to white) about 350 ohm. Capacity is not a promise of useful resolution or accuracy at every load, and its suitability for the expected small forces is still open.
 
 ### G. Two Adafruit NAU7802 boards, product 4538
 

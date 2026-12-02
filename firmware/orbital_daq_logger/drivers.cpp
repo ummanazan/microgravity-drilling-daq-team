@@ -278,7 +278,8 @@ Status initImu(DeviceInfo &d, const ImuLink &l, uint8_t ctrl1, uint8_t ctrl2, Se
 Status initNau(DeviceInfo &d, uint8_t bus, uint8_t ctrl2, SetupFail &f) {
   const uint8_t a = pins::kNau7802Addr;
   uint8_t rev = 0;
-  if (!i2c::readRegs(bus, a, kNauRevision, &rev, 1)) return failWith(f, dcfg::kSetupNoAnswer, "REVISION_ID", kNauRevision);
+  // Reset and power up before the identity read: REVISION_ID is not valid on a sleeping chip (bus_scan.h).
+  if (!scan::readNauRevision(bus, a, rev)) return failWith(f, dcfg::kSetupNoAnswer, "REVISION_ID", kNauRevision);
   d.hasIdentity = true;
   d.identityName = "REVISION_ID";
   d.identity = rev;

@@ -1,0 +1,318 @@
+{
+ "about": "Shared request vectors of the motor package (ORBITAL_MOTOR=1 build). tools/daqlink/motor_proto.py parse_motor_request and cmd_proto.cpp parseMotor must give exactly these answers; the firmware runs them at boot (motor_cmd_vectors.h).",
+ "vectors": [
+  {
+   "name": "status_ok",
+   "line": "{\"type\":\"cmd\",\"id\":1,\"op\":\"motor_status\"}*2c1cadca",
+   "expect": {
+    "error": "none",
+    "id": 1,
+    "op": "motor_status",
+    "arg": "",
+    "args": {}
+   }
+  },
+  {
+   "name": "hb_ok",
+   "line": "{\"type\":\"cmd\",\"id\":2,\"op\":\"motor_hb\"}*50b0c558",
+   "expect": {
+    "error": "none",
+    "id": 2,
+    "op": "motor_hb",
+    "arg": "",
+    "args": {}
+   }
+  },
+  {
+   "name": "arm_ok",
+   "line": "{\"type\":\"cmd\",\"id\":3,\"op\":\"motor_arm\"}*5558b5df",
+   "expect": {
+    "error": "none",
+    "id": 3,
+    "op": "motor_arm",
+    "arg": "",
+    "args": {}
+   }
+  },
+  {
+   "name": "disarm_ok",
+   "line": "{\"type\":\"cmd\",\"id\":4,\"op\":\"motor_disarm\"}*7a939297",
+   "expect": {
+    "error": "none",
+    "id": 4,
+    "op": "motor_disarm",
+    "arg": "",
+    "args": {}
+   }
+  },
+  {
+   "name": "stop_ok",
+   "line": "{\"type\":\"cmd\",\"id\":5,\"op\":\"motor_stop\"}*57e0cdd7",
+   "expect": {
+    "error": "none",
+    "id": 5,
+    "op": "motor_stop",
+    "arg": "",
+    "args": {}
+   }
+  },
+  {
+   "name": "reset_ok",
+   "line": "{\"type\":\"cmd\",\"id\":6,\"op\":\"motor_reset\"}*6670d368",
+   "expect": {
+    "error": "none",
+    "id": 6,
+    "op": "motor_reset",
+    "arg": "",
+    "args": {}
+   }
+  },
+  {
+   "name": "start_ok",
+   "line": "{\"type\":\"cmd\",\"id\":7,\"op\":\"motor_start\"}*40b921b8",
+   "expect": {
+    "error": "none",
+    "id": 7,
+    "op": "motor_start",
+    "arg": "",
+    "args": {}
+   }
+  },
+  {
+   "name": "jog_down",
+   "line": "{\"type\":\"cmd\",\"id\":8,\"op\":\"motor_jog\",\"dir\":\"down\",\"um\":1000,\"ums\":500}*9515e98f",
+   "expect": {
+    "error": "none",
+    "id": 8,
+    "op": "motor_jog",
+    "arg": "",
+    "args": {
+     "dir": "down",
+     "um": 1000,
+     "ums": 500
+    }
+   }
+  },
+  {
+   "name": "jog_up_any_order",
+   "line": "{\"ums\":2000,\"um\":10000,\"op\":\"motor_jog\",\"dir\":\"up\",\"id\":4294967295,\"type\":\"cmd\"}*698c13a1",
+   "expect": {
+    "error": "none",
+    "id": 4294967295,
+    "op": "motor_jog",
+    "arg": "",
+    "args": {
+     "dir": "up",
+     "um": 10000,
+     "ums": 2000
+    }
+   }
+  },
+  {
+   "name": "jog_bad_dir",
+   "line": "{\"type\":\"cmd\",\"id\":9,\"op\":\"motor_jog\",\"dir\":\"fwd\",\"um\":1000,\"ums\":500}*5558f436",
+   "expect": {
+    "error": "bad_arg",
+    "id": 9,
+    "op": "motor_jog",
+    "arg": "dir",
+    "args": {}
+   }
+  },
+  {
+   "name": "jog_missing_ums",
+   "line": "{\"type\":\"cmd\",\"id\":10,\"op\":\"motor_jog\",\"dir\":\"up\",\"um\":1000}*6844f0d8",
+   "expect": {
+    "error": "bad_arg",
+    "id": 10,
+    "op": "motor_jog",
+    "arg": "ums",
+    "args": {}
+   }
+  },
+  {
+   "name": "jog_um_text",
+   "line": "{\"type\":\"cmd\",\"id\":11,\"op\":\"motor_jog\",\"dir\":\"up\",\"um\":\"1000\",\"ums\":5}*f2fd853f",
+   "expect": {
+    "error": "bad_arg",
+    "id": 11,
+    "op": "motor_jog",
+    "arg": "um",
+    "args": {}
+   }
+  },
+  {
+   "name": "drill_on_rev",
+   "line": "{\"type\":\"cmd\",\"id\":12,\"op\":\"motor_drill\",\"on\":1,\"dir\":\"rev\"}*a80c057e",
+   "expect": {
+    "error": "none",
+    "id": 12,
+    "op": "motor_drill",
+    "arg": "",
+    "args": {
+     "on": 1,
+     "dir": "rev"
+    }
+   }
+  },
+  {
+   "name": "drill_off",
+   "line": "{\"type\":\"cmd\",\"id\":13,\"op\":\"motor_drill\",\"on\":0}*f82ce21f",
+   "expect": {
+    "error": "none",
+    "id": 13,
+    "op": "motor_drill",
+    "arg": "",
+    "args": {
+     "on": 0
+    }
+   }
+  },
+  {
+   "name": "drill_on_2",
+   "line": "{\"type\":\"cmd\",\"id\":14,\"op\":\"motor_drill\",\"on\":2}*ce1373ce",
+   "expect": {
+    "error": "bad_arg",
+    "id": 14,
+    "op": "motor_drill",
+    "arg": "on",
+    "args": {}
+   }
+  },
+  {
+   "name": "drill_dir_down",
+   "line": "{\"type\":\"cmd\",\"id\":15,\"op\":\"motor_drill\",\"on\":1,\"dir\":\"down\"}*dd76e0eb",
+   "expect": {
+    "error": "bad_arg",
+    "id": 15,
+    "op": "motor_drill",
+    "arg": "dir",
+    "args": {}
+   }
+  },
+  {
+   "name": "set_ok",
+   "line": "{\"type\":\"cmd\",\"id\":16,\"op\":\"motor_set\",\"name\":\"depth_um\",\"value\":20000}*92dc6e63",
+   "expect": {
+    "error": "none",
+    "id": 16,
+    "op": "motor_set",
+    "arg": "",
+    "args": {
+     "name": "depth_um",
+     "value": 20000
+    }
+   }
+  },
+  {
+   "name": "set_name_upper",
+   "line": "{\"type\":\"cmd\",\"id\":17,\"op\":\"motor_set\",\"name\":\"Depth\",\"value\":1}*db5cdfde",
+   "expect": {
+    "error": "bad_arg",
+    "id": 17,
+    "op": "motor_set",
+    "arg": "name",
+    "args": {}
+   }
+  },
+  {
+   "name": "set_name_long",
+   "line": "{\"type\":\"cmd\",\"id\":18,\"op\":\"motor_set\",\"name\":\"abcdefghijklmnopq\",\"value\":1}*7542e30b",
+   "expect": {
+    "error": "bad_arg",
+    "id": 18,
+    "op": "motor_set",
+    "arg": "name",
+    "args": {}
+   }
+  },
+  {
+   "name": "set_missing_value",
+   "line": "{\"type\":\"cmd\",\"id\":19,\"op\":\"motor_set\",\"name\":\"feed_ums\"}*f10158f1",
+   "expect": {
+    "error": "bad_arg",
+    "id": 19,
+    "op": "motor_set",
+    "arg": "value",
+    "args": {}
+   }
+  },
+  {
+   "name": "stop_extra_arg",
+   "line": "{\"type\":\"cmd\",\"id\":20,\"op\":\"motor_stop\",\"um\":1}*13c2a95b",
+   "expect": {
+    "error": "bad_arg",
+    "id": 20,
+    "op": "motor_stop",
+    "arg": "um",
+    "args": {}
+   }
+  },
+  {
+   "name": "unknown_motor_op",
+   "line": "{\"type\":\"cmd\",\"id\":21,\"op\":\"motor_fly\"}*e49b916f",
+   "expect": {
+    "error": "unknown_op",
+    "id": 21,
+    "op": null,
+    "arg": "",
+    "args": {}
+   }
+  },
+  {
+   "name": "card_op_not_motor",
+   "line": "{\"type\":\"cmd\",\"id\":22,\"op\":\"sessions\"}*ce254355",
+   "expect": {
+    "error": "unknown_op",
+    "id": 22,
+    "op": null,
+    "arg": "",
+    "args": {}
+   }
+  },
+  {
+   "name": "stop_bad_crc",
+   "line": "{\"type\":\"cmd\",\"id\":23,\"op\":\"motor_stop\"}*00000000",
+   "expect": {
+    "error": "bad_crc",
+    "id": 0,
+    "op": null,
+    "arg": "",
+    "args": {}
+   }
+  },
+  {
+   "name": "stop_no_crc",
+   "line": "{\"type\":\"cmd\",\"id\":24,\"op\":\"motor_stop\"}",
+   "expect": {
+    "error": "no_crc",
+    "id": 0,
+    "op": null,
+    "arg": "",
+    "args": {}
+   }
+  },
+  {
+   "name": "stop_id_zero",
+   "line": "{\"type\":\"cmd\",\"id\":0,\"op\":\"motor_stop\"}*7c6a1dc8",
+   "expect": {
+    "error": "malformed",
+    "id": 0,
+    "op": null,
+    "arg": "",
+    "args": {}
+   }
+  },
+  {
+   "name": "stop_space",
+   "line": "{\"type\":\"cmd\", \"id\":25,\"op\":\"motor_stop\"}*fca117b8",
+   "expect": {
+    "error": "malformed",
+    "id": 0,
+    "op": null,
+    "arg": "",
+    "args": {}
+   }
+  }
+ ]
+}

@@ -17,6 +17,7 @@
     <a class="tab" role="tab" id="tab-checks" href="#checks" data-tab="checks" aria-selected="false">Checks</a>
     <a class="tab" role="tab" id="tab-live" href="#live" data-tab="live" aria-selected="false">Live</a>
     <a class="tab" role="tab" id="tab-review" href="#review" data-tab="review" aria-selected="false">Review</a>
+    <a class="tab" role="tab" id="tab-drill" href="#drill" data-tab="drill" aria-selected="false" hidden>Drill</a>
   </nav>
   <div class="shell-status">
     <span id="liveDot" class="dot" aria-hidden="true"></span><span id="linkStatus" role="status">CHECKING LINK</span>
@@ -38,6 +39,9 @@
   </div>
 </header>
 <div id="shellNotice" class="shell-notice" role="alert" hidden></div>
+<!-- Motor builds only: the STOP bar is shown on every tab while the connected Teensy reports a motor build.
+     One click, Space or Esc sends STOP at once (no confirmation). -->
+<div id="motorBar" class="motor-bar" hidden><button id="motorStop" class="motor-stop" type="button">STOP <span>Space or Esc</span></button><span id="motorBarState" class="motor-bar-state" role="status"></span></div>
 <main id="frames" class="frames"></main>
 </body>
 </html>

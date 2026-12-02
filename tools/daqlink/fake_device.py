@@ -9,6 +9,11 @@ on the wall clock, with a hello that advertises the commands, so the 50 Hz lines
 download. Faults can be injected: corrupt every Nth data line (its line CRC then fails on the PC), go silent
 for one request, or run without a card. No physical port is opened.
 
+With motor=tools.daqlink.motor_sim.MotorSim(...) it is a SYNTHETIC motor build (ORBITAL_MOTOR=1, firmware
+0.5.0-motor): it also answers the motor ops (motor_proto.py) from the simulated core and rig, sends the 10 Hz
+motor telemetry line, puts the simulated axial force and drill speed into the 50 Hz sample lines, and sends a
+MOTOR_STATE event line (code 8) at every state change, as the firmware does.
+
 A read runs as a job like on the Teensy: its data lines are made as the PC reads (at most OUT_AHEAD bytes
 waiting, standing in for the USB buffers), so a cancel stops it and a second request meanwhile is answered
 busy. Its done line carries the fake's own timing in the orbital-cmd/2 stats fields (file reads, encoding),
@@ -24,7 +29,7 @@ from pathlib import Path
 from tools import daqconfig
 from tools.orbital_v2_stream import V2Stream, encode_v2
 
-from . import proto
+from . import motor_proto, proto
 
 def _selftest_checks():
     # cmdp::selfTest(): one check per vector plus the CRC check value and one base64 round trip.
@@ -39,7 +44,7 @@ OUT_AHEAD = 65536       # bytes of a running read that may wait unread (Teensy U
 class FakeLogger:
     def __init__(self, card_root, current_session=None, telemetry=True, corrupt_every=0, silent_ids=(),
                  build='default', trims=(45, None), commands_enabled=True, clock=time.monotonic,
-                 protocol=proto.PROTOCOL):
+                 protocol=proto.PROTOCOL, motor=None):
         self.card = Path(card_root) if card_root is not None else None
         self.current = current_session
         self.telemetry = telemetry
@@ -64,6 +69,11 @@ class FakeLogger:
         self.job = None                 # a running read: a generator of reply lines
         self.job_id = 0
         self.reads = []                 # (offset, length, chunk, budget) of every read request accepted
+        self.motor = motor              # a motor_sim.MotorSim: this fake is then a motor build
+        self.next_telemetry = 0
+        self.motor_requests = []        # (id, op, error) of every motor request
+        if motor is not None:
+            motor.core.on_event = self._motor_event
 
     # -- pyserial-like transport -----------------------------------------------------------------------
     def factory(self, port, settings):
@@ -77,9 +87,14 @@ class FakeLogger:
     def _hello(self):
         packet = self.stream.hello_packet()
         version = '0.4.1' if self.protocol == proto.PROTOCOL else '0.4.0'
+        if self.motor is not None:
+            version = '0.5.0-motor'
         packet['firmware'] = f'orbital-daq-logger/{version}-SYNTHETIC-FIXTURE'
         packet['imu_freq_fine'] = {'frame_imu': self.trims[0], 'drill_imu': self.trims[1]}
         packet['commands'] = dict(HELLO_COMMANDS, enabled=self.commands_enabled, protocol=self.protocol)
+        if self.motor is not None:   # the motor build also runs the motor vectors at boot
+            packet['commands']['selftest'] = {'checks': _selftest_checks() + len(motor_proto.load_vectors()),
+                                              'failed': 0}
         return encode_v2(packet)
 
     def _health(self):
@@ -95,16 +110,70 @@ class FakeLogger:
             self.out += self._hello()
             if self.telemetry:
                 self.out += self._health()
+        if self.motor is not None:
+            self._pump_motor(now)
         if not self.telemetry:
             return
         due = int((now - self.t0) * self.stream.rate_hz)
         while self.emitted < due:
-            self.out += self.stream.sample()
+            self.out += self._sample()
             self.emitted += 1
             if self.emitted % 50 == 0:
                 self.out += self._health()
             if self.emitted % 250 == 0:
                 self.out += self._hello()
+
+    def _sample(self):
+        if self.motor is None:
+            return self.stream.sample()
+        packet = self.stream.sample_packet()
+        values = packet['values']
+        axial, period = self.motor.axial_counts(), self.motor.rpm_period_ticks()
+        if 'axial_counts' in values:
+            if axial is None:
+                values.pop('axial_counts')
+            else:
+                values['axial_counts'] = axial
+        if 'rpm_period_ticks' in values and period is not None:
+            values['rpm_period_ticks'] = period
+        return encode_v2(packet)
+
+    def _motor_now(self, now):
+        return self.stream.start_us + int((now - self.t0) * 1_000_000)
+
+    def _pump_motor(self, now):
+        """Advance the simulated motor to now and send the telemetry lines that are due (lock held)."""
+        t = self._motor_now(now)
+        self.motor.advance(t)
+        if t >= self.next_telemetry:
+            self.out += proto.encode_reply(self.motor.telemetry())
+            self.next_telemetry = t + motor_proto.CONFIG['telemetry_us']
+
+    def _motor_event(self, event):
+        if event['kind'] == 'state':
+            arg = (motor_proto.STATES.index(event['value']) | motor_proto.REASONS.index(event['reason']) << 8
+                   | motor_proto.REASONS.index(event['end']) << 16 | int(event['homed']) << 24)
+            self.out += self.stream.event(8, arg)
+
+    def _handle_motor(self, line, rid):
+        """A line the card parser called unknown_op: a motor op of a motor build, else unknown_op (lock held)."""
+        result = motor_proto.parse_motor_request(line)
+        self.motor_requests.append((result['id'], result['op'], result['error']))
+        if result['error'] == 'unknown_op':
+            self._error(rid, None, 'unknown_op')
+            return
+        if self.t0 is not None:
+            self.motor.advance(self._motor_now(self.clock()))
+        if result['error'] != 'none':
+            reply = self.motor.error(result['id'], result['op'], result['error'], result['error'], result['arg'])
+            self.counters['cmd_rejected'] += 1
+        elif not self.commands_enabled:
+            reply = self.motor.error(result['id'], result['op'], 'disabled', 'disabled')
+            self.counters['cmd_rejected'] += 1
+        else:
+            reply = self.motor.handle(result)
+            self.counters['cmd_ok'] += 1
+        self.out += proto.encode_reply(reply)
 
     def _run_job(self):
         """More data lines of the running read, while fewer than OUT_AHEAD bytes wait (lock held)."""
@@ -165,6 +234,9 @@ class FakeLogger:
         result = proto.parse_request(line)
         rid, op = result['id'], result['op']
         self.requests.append((rid, op, result['error']))
+        if result['error'] == 'unknown_op' and self.motor is not None:
+            self._handle_motor(line, rid)
+            return
         if result['error'] != 'none':
             self._error(rid, op, result['error'], result['arg'])
             return

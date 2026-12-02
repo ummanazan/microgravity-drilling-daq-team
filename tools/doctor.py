@@ -13,7 +13,10 @@ is 0 or 1. docs/READING_THE_CHECKS.md explains every line.
 
 What it touches: it runs the .venv Python (to read its version, its packages and the serial port
 list, and to load the window backend without opening a window: Edge WebView2 through pythonnet on
-Windows, WebKit through pyobjc on macOS) and, on Windows, `arduino-cli version`. The data-folder
+Windows, WebKit through pyobjc on macOS) and, when the firmware tools are set up, `arduino-cli version`
+(Windows and macOS). On macOS it also runs /usr/bin/file on the Teensy loader tool (teensy_post_compile)
+to read its CPU architectures and, on Apple silicon when that tool has no arm64 code, /usr/bin/arch to
+see whether Rosetta 2 can run it. The data-folder
 check creates and deletes one empty temporary file in that folder. Serial ports are listed, never opened. Nothing is installed or changed.
 """
 import argparse
@@ -164,21 +167,36 @@ def check_mac_window(probe, root=ROOT, run=subprocess.run):
     return Check('window', PASS, 'pywebview 6 Cocoa backend loads (pyobjc + WebKit WKWebView); no window opened')
 
 
+def _host(platform):
+    """The toolchain host key for `platform`: this machine's own (firmware.HOST) for the same system."""
+    other = firmware.host_key(platform)
+    same = bool(other and firmware.HOST) and other.split('-')[0] == firmware.HOST.split('-')[0]
+    return firmware.HOST if platform == sys.platform or same else other
+
+
 def check_firmware(tools=None, run=subprocess.run, platform=sys.platform):
-    """arduino-cli 1.5.1 and Teensy core 1.62.0 in .tools/arduino. Absent entirely = INFO (optional).
-    The pinned toolchain is the Windows build, so elsewhere both lines are INFO (compile and flash on Windows)."""
+    """arduino-cli 1.5.1 and Teensy core 1.62.0 in .tools/arduino, on Windows and macOS. Absent entirely =
+    INFO (optional). Where no toolchain is pinned (Linux) both lines are INFO."""
     if not setup.firmware_supported(platform):
-        hint = 'Windows only for now: compile and flash the Teensy on a Windows PC; everything else works here'
+        hint = 'Windows and macOS only: compile and flash the Teensy on one of those; everything else works here'
         return [Check('arduino-cli', INFO, hint), Check('teensy core', INFO, hint)]
-    paths = firmware.layout(tools or firmware.TOOLS)
+    host = _host(platform)
+    tools = tools or firmware.TOOLS
+    paths = firmware.layout(tools, host)
     want_cli, want_core = firmware.CLI_VERSION, firmware.TEENSY_CORE
-    fix = 'run Setup.cmd --firmware'
+    name = setup.setup_name(platform)
+    fix = f'run {name} --firmware'
     if not paths['exe'].exists():
-        hint = 'optional, needed only to compile or flash the Teensy; add with Setup.cmd --firmware'
+        hint = f'optional, needed only to compile or flash the Teensy; add with {name} --firmware'
         return [Check('arduino-cli', INFO, f'not set up ({hint})'),
                 Check('teensy core', INFO, f'not set up ({hint})')]
     rows = []
-    if firmware.sha256(paths['exe']) != firmware.CLI_EXE_SHA256:
+    want_sha = firmware.expected_exe_sha256(tools, host)
+    if want_sha is None:
+        rows.append(Check('arduino-cli', FAIL, f"cannot verify {paths['exe']}: the pinned archive "
+                                               f"{paths['archive'].name} is missing or differs from its SHA-256",
+                          f'{fix} (it downloads the pinned archive again and compares)'))
+    elif firmware.sha256(paths['exe']) != want_sha:
         rows.append(Check('arduino-cli', FAIL, f"{paths['exe']} is not the pinned {want_cli} (hash differs)",
                           f"move {paths['exe']} away, then {fix}"))
     else:
@@ -199,8 +217,15 @@ def check_firmware(tools=None, run=subprocess.run, platform=sys.platform):
     compilers = sorted((paths['data'] / 'packages' / 'teensy' / 'tools' / 'teensy-compile').glob(
         '*/arm/bin/arm-none-eabi-gcc*'))
     if (paths['platform'] / 'platform.txt').is_file() and compilers:
-        rows.append(Check('teensy core', PASS, f'{want_core} with the arm-none-eabi compiler '
-                                               f'({compilers[0].parents[2].name})'))
+        detail = f'{want_core} with the arm-none-eabi compiler ({compilers[0].parents[2].name})'
+        if firmware.is_mac(host):
+            ok, arch = firmware.loader_architecture(tools, run, host)
+            if not ok:
+                rows.append(Check('teensy core', FAIL, f'{detail}; {arch}',
+                                  'install Rosetta 2 (softwareupdate --install-rosetta), then run the doctor again'))
+                return rows
+            detail += f'; {arch}'
+        rows.append(Check('teensy core', PASS, detail))
     elif (paths['platform'] / 'platform.txt').is_file():
         rows.append(Check('teensy core', FAIL, f'{want_core} installed but its compiler (teensy-compile) is missing', fix))
     else:
@@ -214,7 +239,7 @@ def check_folder_path(root=ROOT, tools=None, platform=sys.platform):
     """The project folder path must be short enough for the Teensy compiler (Windows path limit)."""
     limit = firmware.MAX_ROOT_CHARS
     length = len(str(root))
-    if not setup.firmware_supported(platform):
+    if not setup.firmware_supported(platform) or not firmware.path_limit_applies(_host(platform)):
         return Check('folder path', INFO, f'{length} characters; the length limit only matters for compiling '
                                           'firmware on Windows')
     if firmware.root_path_ok(root):

@@ -156,6 +156,10 @@ def run(args, say=print, transport_factory=None):
     if args.command == 'vectors-header':
         say(f'wrote {firmware_vectors.write_header()}')
         return 0
+    if args.command == 'motor-vectors-header':
+        from . import motor_proto
+        say(f'wrote {motor_proto.write_header()}')
+        return 0
     if args.command == 'compare':
         return compare_sessions(args.a, args.b, say)
     link, client, hello = _client(args, transport_factory)
@@ -289,6 +293,7 @@ def build_parser():
     p.add_argument('a')
     p.add_argument('b')
     sub.add_parser('vectors-header')
+    sub.add_parser('motor-vectors-header')
     return ap
 
 

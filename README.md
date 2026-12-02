@@ -2,7 +2,7 @@
 
 I built this data-acquisition system for a drilling experiment in reduced gravity. A Teensy 4.1 logger records IMUs, load cells and a power sensor to its microSD card; a Python server and desktop app (Orbital DAQ) handle live viewing and review; command-line tools cover bench checks and calibration. I wrote it as a general DAQ, and the drilling rig is its first user. This README is for the team members who wire, check and calibrate the bench kit. It is not flight-qualified hardware, and it has not yet been validated for a full drilling test. Why it is built this way: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
-The team shares one bench kit, with one person on it at a time.
+Team: Azan, Ake and Sophia. One bench kit, one person on it at a time.
 
 ## Status
 
@@ -33,7 +33,7 @@ Bring-up on the board so far: stage A (bare Teensy and SD card) passed, one ISM3
 
 1. Install **Python 3.13, 64-bit** from <https://www.python.org/downloads/> (the Windows installer; the default options are fine and include the `py` launcher).
 2. Install **Git for Windows** from <https://git-scm.com/download/win> (default options are fine).
-3. Clone the repository into a **short folder path, 56 characters or fewer**. The team copy of the repository is public on GitHub; the URL and write access come from the team.
+3. Clone the repository into a **short folder path, 56 characters or fewer**. The team copy is public on GitHub: `https://github.com/ummanazan/microgravity-drilling-daq-team.git`; write access comes from the team.
 
    ```powershell
    git clone <repository URL> C:\dev\microgravity-drilling-daq

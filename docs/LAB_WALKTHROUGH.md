@@ -245,7 +245,7 @@ Turns raw counts into newtons (axial) and newton metres (torque). Nothing is sen
 ### Lay out
 
 - The kit wired and passing as at the end of Walkthrough 1 (default build).
-- Known masses, enough for **five or more load steps** from zero to the top of the range you need (for example 0, 2, 5, 10, 15, 20 kg if the test forces reach about 200 N; an example only). The top load is the largest force the drilling test will put on the cell; ask the team lead if that number is not known yet. Never above 50 kg (490 N) on these cells; 150% of that damages them.
+- Known masses, enough for **five or more load steps** from zero to the top of the range you need (for example 0, 2, 5, 10, 15, 20 kg if the test forces reach about 200 N; an example only). The top load is the largest force the drilling test will put on the cell; ask Azan if that number is not known yet. Never above 50 kg (490 N) on these cells; 150% of that damages them.
 - A scale you trust. Weigh **every mass and the hanger or hook** that carries them, and write down the measured mass, not the number stamped on it.
 - A rigid mount for the cell and a way to load it end to end: an eye bolt or hook screwed into the threaded hole on the loaded end, or a flat plate on it for stacking masses.
 - For the torque cell: a rigid lever arm and a ruler or calipers to measure its length.
@@ -253,7 +253,7 @@ Turns raw counts into newtons (axial) and newton metres (torque). Nothing is sen
 
 ### How to load each cell
 
-- **Axial cell:** mount it the way the experiment loads it, so the force goes through both threaded holes along one line and nothing else carries part of it. If the drill pushes on it in the experiment, load it the same way (compression, masses stacked on a plate on top). If you can only hang masses below it (tension), the result is a tension calibration: say so in `--note` and tell the team lead before using it on compression data.
+- **Axial cell:** mount it the way the experiment loads it, so the force goes through both threaded holes along one line and nothing else carries part of it. If the drill pushes on it in the experiment, load it the same way (compression, masses stacked on a plate on top). If you can only hang masses below it (tension), the result is a tension calibration: say so in `--note` and tell Azan before using it on compression data.
 - **Torque cell:** mount it as in the rig and hang the masses on a lever arm perpendicular to the rotation axis. Measure the arm from the rotation axis to the line of the hanging mass, in metres. That is the `--lever-arm-m` value.
 - Start with **nothing on the live side**, so the zero is the unloaded cell (the drilling-force correction needs this).
 
@@ -363,7 +363,7 @@ Exit code 0 is PASS, 1 FAIL, 2 an error in the table or the command. Then check 
 
 **Status.** The motor build of the logger has never run on hardware. The E-stop is not built. Until stage M0's E-stop is built and tested, **there is no tested hardware E-stop: the stop is the app's STOP plus the bench supply's output switch, with one hand on that switch whenever the supply output is on.**
 
-**Team rule:** every stage below (M0, the flash, M1, M2, M3, M4) needs the team lead's go-ahead before you start it.
+**Team rule:** every stage below (M0, the flash, M1, M2, M3, M4) needs Azan's go-ahead before you start it.
 
 ### The parts
 
@@ -427,11 +427,11 @@ ORBITAL_SIM_MOTOR=1 .venv/bin/python tools/app/orbital_daq_app.py
 2. Put a strip of tape on the rail at the carriage's lower edge. Raise the carriage by hand (or by turning the screw) to mid travel if it is not there.
 3. Watch it for 2 minutes without touching it.
 
-**PASS:** it does not move. **If it creeps or drops, stop and tell the team lead** (the fixes are a bottom stop, a counterweight or a brake motor; none is chosen yet). Write down the result.
+**PASS:** it does not move. **If it creeps or drops, stop and tell Azan** (the fixes are a bottom stop, a counterweight or a brake motor; none is chosen yet). Write down the result.
 
 #### The E-stop (parked design)
 
-The parts are being collected; the design is not approved or built yet. One latching mushroom E-stop with **two normally closed contacts** does two jobs:
+Azan is collecting the parts. One latching mushroom E-stop with **two normally closed contacts** does two jobs:
 
 - **Contact 1 cuts the drill.** It is in series with the coil of a relay with a 24 V coil. The relay's normally open contacts carry the BLD-510B drill driver's +V. Pressing the button drops the relay and the drill loses power.
 - **Contact 2 parks the feed.** It connects the SN74AHCT125N output-enable node to GND. Pressing it lets a 10 kOhm pull-up take that node high, the buffer's outputs go high-impedance, and the 10 kOhm pull-down on the STEP input holds STEP low. The feed driver stays powered, so it holds the vertical carriage instead of dropping it.
@@ -472,7 +472,7 @@ E-stop sense and buffer enable:
 
 1. Supply output off. Connect the CL57T power (the two "connect in M0c" rows of the power table). Set 24 V. Turn the current limit down to about 1 A to start (an estimate: a stepper driver at standstill draws much less than its motor current from a 24 V supply). If the supply shows CC (current limiting) while the motor is only holding, raise it in 0.5 A steps; never above 10 A.
 2. CL57T: signal selector on **5V** (a manual snippet says the factory setting is 24V: check it). DIP switches SW1 on, SW2 off, SW3 on, SW4 on, SW5 to SW8 off (1600 pulses per revolution). Current dial S1 at a code from 0 to 3 (2 A RMS).
-3. Motor and encoder cables to the CL57T terminals named on its label (A+, A-, B+, B-; encoder EA+, EA-, EB+, EB-, VCC, EGND), following the motor's own label for the colours. If the colours are not clear, stop and ask the team lead; this repository does not record them.
+3. Motor and encoder cables to the CL57T terminals named on its label (A+, A-, B+, B-; encoder EA+, EA-, EB+, EB-, VCC, EGND), following the motor's own label for the colours. If the colours are not clear, stop and ask Azan; this repository does not record them.
 4. No signal wires yet. Hand on the output switch, output on. The CL57T power LED lights, the alarm LED stays off, and the motor holds the carriage. Output off.
 
 **Write down:** creep check result, E-stop test results, the supply current while holding, the DIP and dial settings you set.
@@ -579,9 +579,9 @@ Bit removed or well clear of everything, drill clamped, hands away from the chuc
 
 1. Supply off, USB unplugged. Fit the fuse. BLD-510B motor phase (MA, MB, MC) and Hall cables per its label; R-CS at 5, R-SL at 1 to 2. **EN not connected yet.**
 2. **Measure the EN polarity first** (the logic page of the BLD-510B manual is not verified):
-   - Supply on. With EN unconnected, the drill must stay still. **If it turns with EN open, supply off at once, stop, and tell the team lead**: the firmware assumes the opposite and EN must not be wired.
+   - Supply on. With EN unconnected, the drill must stay still. **If it turns with EN open, supply off at once, stop, and tell Azan**: the firmware assumes the opposite and EN must not be wired.
    - Meter from EN to the BLD-510B signal GND: write down the voltage.
-   - Supply off. Put a jumper wire from EN to the driver's GND. Supply on: the drill should turn slowly. Supply off, remove the jumper. That confirms EN to GND = run, which the firmware assumes (LOW = run, HIGH = off). If it does not turn, stop and tell the team lead.
+   - Supply off. Put a jumper wire from EN to the driver's GND. Supply on: the drill should turn slowly. Supply off, remove the jumper. That confirms EN to GND = run, which the firmware assumes (LOW = run, HIGH = off). If it does not turn, stop and tell Azan.
 3. Wire buffer 3Y (pin 8) to BLD-510B EN and BLD-510B GND to Teensy GND. Plug in USB, connect, supply on. The drill stays off (EN is HIGH at boot).
 4. Drill tab: **Arm**, **Drill on, forward**: the drill turns slowly. **Drill off**: it stops. **Drill on, forward**, then STOP: it stops.
 5. E-stop (if built): drill on, press the E-stop: the relay drops and the drill coasts to a stop. Release, Reset.
